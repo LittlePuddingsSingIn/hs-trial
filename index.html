@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-o · H&S TRIAL (walled off from live) · follow-up notes with optional parent email (per note) · Close on chronology pop-up · tabs by ref number</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-p · H&S TRIAL (walled off from live) · Clear all test data (Staff permissions tab) · follow-up notes with optional parent email · tabs by ref number</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6464,7 +6464,22 @@ function hsAreasView(){
 }
 function hsPermView(){
   return `<div class="hs-toprow"><div><h1>Staff permissions</h1><p class="hs-sub">What each person can do once signed in with their own PIN. Only you can change these.</p></div></div>
-  <div class="hs-card hs-tablewrap"><table class="hs-table"><thead><tr><th>Staff member</th><th>Give medication</th><th>Approve records</th><th>DSL</th><th>PIN</th></tr></thead><tbody>${hsActiveStaff().map(s=>{const p=hsPerm(s);const sw=(k,on)=>`<button class="hs-sw ${on?'on':''}" onclick="hsPermToggle('${s.id}','${k}')"></button>`;return `<tr><td><b>${hsEsc(s.name)}</b><br><span class="hs-small">${hsEsc(s.role||'')}</span></td><td>${sw('med',p.med)}</td><td>${sw('approve',p.approve)}</td><td>${sw('dsl',p.dsl)}</td><td><button class="hs-mini" onclick="hsResetHsPin('${s.id}')">${s.hsLocked?'Unlock & reset':'Reset'}</button></td></tr>`;}).join('')}</tbody></table><p class="hs-small">Turn "Give medication" on when someone finishes training. "DSL" should normally be you only.</p></div>`;
+  <div class="hs-card hs-tablewrap"><table class="hs-table"><thead><tr><th>Staff member</th><th>Give medication</th><th>Approve records</th><th>DSL</th><th>PIN</th></tr></thead><tbody>${hsActiveStaff().map(s=>{const p=hsPerm(s);const sw=(k,on)=>`<button class="hs-sw ${on?'on':''}" onclick="hsPermToggle('${s.id}','${k}')"></button>`;return `<tr><td><b>${hsEsc(s.name)}</b><br><span class="hs-small">${hsEsc(s.role||'')}</span></td><td>${sw('med',p.med)}</td><td>${sw('approve',p.approve)}</td><td>${sw('dsl',p.dsl)}</td><td><button class="hs-mini" onclick="hsResetHsPin('${s.id}')">${s.hsLocked?'Unlock & reset':'Reset'}</button></td></tr>`;}).join('')}</tbody></table><p class="hs-small">Turn "Give medication" on when someone finishes training. "DSL" should normally be you only.</p></div>
+  <div class="hs-card hs-stack" style="border:1px solid #F4DEDA;background:#FDF6F4">
+    <h2 style="color:#A13A2A;margin:0">⚠ Clear all test data</h2>
+    <p class="hs-small">For the trial only. This empties every accident, incident, head injury, medication record, injury from home and safeguarding concern you have entered, so you can start clean. Your children, staff and PINs are kept. It cannot be undone.</p>
+    <p class="hs-small">In memory now: ${healthRecords.length} record${healthRecords.length===1?'':'s'}, ${medications.length} medication${medications.length===1?'':'s'}, ${existingInjuries.length} injur${existingInjuries.length===1?'y':'ies'} from home, ${concerns.length} concern${concerns.length===1?'':'s'}.</p>
+    <button class="hs-btn warn wide" onclick="hsClearTestData()">Clear all H&amp;S test records</button>
+  </div>`;
+}
+function hsClearTestData(){
+  const total=healthRecords.length+medications.length+existingInjuries.length+concerns.length;
+  if(!total){ showFlash('There is no test data to clear'); return; }
+  if(!confirm('Clear ALL H&S test data?\n\nThis removes '+total+' test record(s): accidents, incidents, head injuries, medication records, injuries from home and safeguarding concerns.\n\nYour children, staff and PINs are kept. This cannot be undone.')) return;
+  if(!confirm('Last check: really delete all '+total+' test record(s)?')) return;
+  healthRecords.length=0; medications.length=0; existingInjuries.length=0; concerns.length=0;
+  HS.chronId=null; HS.cviewId=null; HS.modalRecord=null;
+  markDirty(); if(odConnected) syncWithOneDrive(); showFlash('✓ All H&S test data cleared'); HS.view='home'; hsRender();
 }
 
 function hsBmModal(){
