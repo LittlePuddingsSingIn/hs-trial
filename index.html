@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-m · H&S TRIAL (walled off from live) · follow-up notes robust · acknowledged records drop off · tabs by ref number</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-n · H&S TRIAL (walled off from live) · follow-up notes + Close on chronology pop-up · acknowledged records drop off · tabs by ref number</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6988,16 +6988,25 @@ function hsChronModal(){
   const rows = isConcern ? [['Type',r.cat],['What was seen or heard',r.what],["Child's words",r.said],['What staff said or did',r.didsay],['Where and when',r.where],['Others aware',r.others],['Immediate action',r.action],['Status',(HS_CSTAT[r.status]||['Open'])[0]]]
     : isInjury ? [['What',r.what],['How',r.how],['When',r.whenHappened],['Reported by',r.parentName||r.by]]
     : [['Where',r.area],['What happened',r.what],['Injury and action',r.injury],['Afterwards',r.after],['Recorded by',r.by]];
-  const dl = `<dl class="hs-kv"><dt>Date</dt><dd>${hsEsc((r.day?r.day+' ':'')+(r.date||''))}${r.time?' at '+hsEsc(r.time):''}</dd>${rows.filter(x=>x[1]).map(x=>`<dt>${hsEsc(x[0])}</dt><dd>${hsEsc(x[1])}</dd>`).join('')}</dl>`;
+  const dl = `<dl class="hs-kv">${r.ref?`<dt>Reference</dt><dd><b>${hsEsc(r.ref)}</b></dd>`:''}<dt>Date</dt><dd>${hsEsc((r.day?r.day+' ':'')+(r.date||''))}${r.time?' at '+hsEsc(r.time):''}</dd>${rows.filter(x=>x[1]).map(x=>`<dt>${hsEsc(x[0])}</dt><dd>${hsEsc(x[1])}</dd>`).join('')}</dl>`;
   const marks=(r.marks&&r.marks.length)?`<div>${hsFigs(r.marks,110)}${hsMarksLine(r.marks)}</div>`:'';
-  const fu=(isConcern && r.followups && r.followups.length)?`<div><span class="hs-lab" style="margin:0">Follow-ups</span>${r.followups.slice().reverse().map(f=>`<div class="hs-small">${hsEsc(f.at)} · ${hsEsc(f.by)} · ${hsEsc(f.text)}</div>`).join('')}</div>`:'';
+  const fu=`<div style="border-top:1px solid #E4DDD3;padding-top:10px"><span class="hs-lab" style="margin:0">Follow-up notes</span>${(r.followups&&r.followups.length)?r.followups.slice().reverse().map(f=>`<div class="hs-fu"><span class="hs-small"><b>${hsEsc(f.by)}</b> · ${hsEsc(f.at)}</span><br>${hsEsc(f.text)}</div>`).join(''):'<p class="hs-small">None yet.</p>'}
+    <textarea id="hsChronFu" placeholder="Add a dated follow-up note (signed with your name)"></textarea>
+    <button class="hs-btn" style="margin-top:6px" onclick="hsChronAddFollowup()">Add note</button></div>`;
   const dlBtn = isConcern?`<button class="hs-btn pri" onclick="hsConcernDownload('${id}')">Download (PDF)</button>` : (!isInjury?`<button class="hs-btn pri" onclick="hsAccidentDownload('${id}')">Download (PDF)</button>`:'');
   const manageBtn = isConcern?`<button class="hs-btn" onclick="hsChronCloseModal();HS.mview='concerns';HS.cviewId='${id}';hsRender()">Open to manage</button>`:'';
   return `<div class="hs-ovl"><div class="hs-modal" style="max-width:560px"><div class="hs-stack">
-    <div class="hs-row" style="justify-content:space-between"><h2 style="margin:0">${hsEsc(title)}: ${hsEsc(r.childName||'')}</h2><button class="hs-pill btn" onclick="hsChronCloseModal()">Close</button></div>
+    <div class="hs-row" style="justify-content:space-between"><h2 style="margin:0">${hsEsc(title)}: ${hsEsc(r.childName||'')}</h2><button class="hs-pill btn" onclick="hsChronCloseModal()">✕ Close</button></div>
     ${dl}${marks}${fu}
-    <div class="hs-row" style="gap:8px;justify-content:flex-end">${manageBtn}${dlBtn}</div>
+    <div class="hs-row" style="gap:8px;justify-content:flex-end">${manageBtn}${dlBtn}<button class="hs-btn wide" onclick="hsChronCloseModal()">Close</button></div>
   </div></div></div>`;
+}
+function hsChronAddFollowup(){
+  const id=HS.chronId; const r=hsChronFind(id); if(!r) return;
+  const el=document.getElementById('hsChronFu'); if(!el||!el.value.trim()) return;
+  r.followups = r.followups || [];
+  r.followups.push({ at:hsToday()+' '+hsNow(), by:((hsStaff(HS.staffId)||{}).name)||'Manager', text:el.value.trim() });
+  markDirty(); if(odConnected) syncWithOneDrive(); showFlash('Follow-up note added'); hsRender();
 }
 function hsChronReportDownload(childId){
   const repTs=r=> r.createdAt || parseInt(String(r.id).replace(/\D/g,''),10) || 0;
