@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-k · H&S TRIAL (walled off from live) · tabs ordered by reference number · head injuries own tab · A/I/H/M/E/C refs · red head-injury email</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-l · H&S TRIAL (walled off from live) · acknowledged records drop off home list · tabs by ref number · head injuries own tab</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6302,7 +6302,7 @@ function hsStaffScreen(){
   if(HS.view==='home'){
     if(!HS.child && CHILDREN.filter(c=>!c.archived).length) HS.child=CHILDREN.filter(c=>!c.archived)[0].id;
     const toApprove = perm.approve ? healthRecords.filter(r=>r.status==='awaiting') : [];
-    const waiting = healthRecords.filter(r=>r.status==='confirmed').slice(-6).reverse();
+    const waiting = healthRecords.filter(r=>r.status==='confirmed' && !r.parentAckAt).slice(-8).reverse();
     return hsHeader('Health & safety',right)+`<div class="hs-main">
       <div class="hs-toprow"><div><h1>Health &amp; safety</h1><p class="hs-sub">Everything you save is signed as ${hsEsc(s.name)}.</p></div></div>
       <div class="hs-grid2"><div class="hs-stack">
@@ -6317,7 +6317,7 @@ function hsStaffScreen(){
         <div class="hs-card hs-stack">
           ${perm.approve?hsReviewPanel(s):''}
           ${perm.approve?`<h2>Waiting for approval</h2>${toApprove.length?toApprove.map(r=>`<div class="hs-row"><button class="hs-link" onclick="hsOpenRecord('${r.id}')">${hsEsc(r.childName)} · ${hsEsc(r.by)}</button>${hsPill('To approve','p-wait')}</div>`).join(''):'<p class="hs-small">None. Records from apprentices or bank staff appear here.</p>'}`:''}
-          <h2 style="margin-top:10px">Recent records</h2>${waiting.length?waiting.map(r=>`<div class="hs-row"><button class="hs-link" onclick="hsOpenRecord('${r.id}')">${hsEsc(r.childName)} · ${hsEsc(r.date)}</button>${hsPill(r.type==='headinjury'?'Head injury':r.type==='incident'?'Incident':'Accident', r.type==='headinjury'?'p-red':'p-ok')}</div>`).join(''):'<p class="hs-small">None yet.</p>'}
+          <h2 style="margin-top:10px">Awaiting parent acknowledgement</h2>${waiting.length?waiting.map(r=>`<div class="hs-row"><button class="hs-link" onclick="hsOpenRecord('${r.id}')">${hsEsc(r.childName)} · ${hsEsc(r.date)}${r.ref?' · '+hsEsc(r.ref):''}</button>${hsPill(r.type==='headinjury'?'Head injury':r.type==='incident'?'Incident':'Accident', r.type==='headinjury'?'p-red':'p-ok')}</div>`).join(''):'<p class="hs-small">None waiting. Acknowledged records are in the chronology (Manager / DSL area).</p>'}
           ${perm.dsl?`<button class="hs-btn" style="margin-top:12px" onclick="hsOpenMgr()">Manager / DSL area</button>`:''}
         </div></div></div>`;
   }
