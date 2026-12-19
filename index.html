@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-f · H&S TRIAL (walled off from live) · forgotten-injury · ref numbers (all records, incl. existing) · mgr/dep fix</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-g · H&S TRIAL (walled off from live) · A/I/H/M/E/C refs · red head-injury email · forgotten-injury · mgr/dep fix</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6207,7 +6207,7 @@ function hsSaveAccident(){
   if(!c){ showFlash('Choose a child first'); return; }
   if(!f.aWhat || !f.aWhat.trim()){ showFlash('Please say what happened'); return; }
   const rec={ id:'hr_'+Date.now(), type:(f.kind==='Head injury'?'headinjury':(f.kind==='Incident'?'incident':'accident')),
-    childId:c.id, ref:hsNextRef(c.id,'A'), date:f.aDate||hsToday(), time:f.aTime||hsNow(),
+    childId:c.id, ref:hsNextRef(c.id, f.kind==='Head injury'?'H':(f.kind==='Incident'?'I':'A')), date:f.aDate||hsToday(), time:f.aTime||hsNow(),
     day:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date().getDay()],
     area:f.aWhere||'', what:f.aWhat||'', injury:f.aInj||'', after:f.aAfter||'',
     saw:f.saw||'', found:f.found||'', witness:f.witness||'',
@@ -6467,8 +6467,8 @@ function hsEmailModal(r){
   const c=hsChild(r.childId);
   const owner=(STAFF.find(s=>s.isOwner)||{}).name||'Little Puddings'; const pe=c&&c.parentEmail?c.parentEmail:'[parent email not set]';
   return `<div class="hs-ovl"><div class="hs-modal" style="max-width:640px">
-    <div class="hs-email"><div class="hs-eh"><b>From:</b> Little Puddings &lt;susanne@groundedandcurious.co.uk&gt;<br><b>To:</b> ${hsEsc(pe)}<br><b>Subject:</b> Accident record ${r.ref?hsEsc(r.ref)+' ':''}for ${hsEsc((hsChild(r.childId)||{}).name||r.childName)} · Little Puddings<br>${hsPill('Accident record (PDF, opens with your PIN)','p-off')}${r.ref?' '+hsPill('Ref '+hsEsc(r.ref),'p-ok'):''}</div>
-    <div class="hs-eb"><span style="font-family:'Playfair Display',serif;font-size:19px;color:var(--forest)">Little Puddings</span><p>Dear parent or carer,</p><p>${hsEsc((hsChild(r.childId)||{}).name||r.childName)} had ${r.type==='headinjury'?'a bump to the head':'an accident'} at Little Puddings today. The details are in the attached PDF, which opens with your sign-in PIN.</p>
+    <div class="hs-email"><div class="hs-eh"><b>From:</b> Little Puddings &lt;susanne@groundedandcurious.co.uk&gt;<br><b>To:</b> ${hsEsc(pe)}<br><b>Subject:</b> ${r.type==='headinjury'?'Head injury record':r.type==='incident'?'Incident record':'Accident record'} ${r.ref?hsEsc(r.ref)+' ':''}for ${hsEsc((hsChild(r.childId)||{}).name||r.childName)} · Little Puddings<br>${hsPill((r.type==='headinjury'?'Head injury':r.type==='incident'?'Incident':'Accident')+' record (PDF, opens with your PIN)','p-off')}${r.ref?' '+hsPill('Ref '+hsEsc(r.ref),'p-ok'):''}</div>
+    <div class="hs-eb"><span style="font-family:'Playfair Display',serif;font-size:19px;color:var(--forest)">Little Puddings</span><p>Dear parent or carer,</p>${r.type==='headinjury'?'<p style="color:#A13A2A;font-weight:bold;font-size:16px">⚠ Head injury — please read</p>':''}<p${r.type==='headinjury'?' style="color:#A13A2A"':''}>${hsEsc((hsChild(r.childId)||{}).name||r.childName)} had ${r.type==='headinjury'?'a bump to the head':'an accident'} at Little Puddings today. The details are in the attached PDF, which opens with your sign-in PIN.</p>
     <div class="hs-info cream">When you sign ${hsEsc((hsChild(r.childId)||{}).name||r.childName)} out, the tablet will ask you to confirm you have read this.</div>
     <p>Kindest regards<br>${hsEsc(owner)}</p><p class="hs-small">Grounded &amp; Curious Ltd trading as Little Puddings.</p></div></div>
     <div class="hs-send" style="border-top:1px solid #DDD7D1;margin-top:10px;padding-top:12px">
@@ -6511,9 +6511,10 @@ async function hsAutoSendToParent(kind, id){
   const owner=(STAFF.find(s=>s.isOwner)||{}).name||'Little Puddings';
   const first=(c&&c.name)||rec.childName;
   const bodyHtml='<div style="font-family:Arial,sans-serif;color:#222"><p>Dear parent or carer,</p>'
-    +'<p>'+(kind==='accident'?(hsEsc(first)+' had '+(rec.type==='headinjury'?'a bump to the head':'an accident')+' at Little Puddings today.'):('There is a medication record for '+hsEsc(first)+' at Little Puddings.'))+' The details are in the attached PDF, which opens with your sign-in PIN.</p>'
+    +((kind==='accident'&&rec.type==='headinjury')?'<p style="color:#A13A2A;font-weight:bold;font-size:16px">⚠ Head injury — please read</p>':'')
+    +'<p'+((kind==='accident'&&rec.type==='headinjury')?' style="color:#A13A2A"':'')+'>'+(kind==='accident'?(hsEsc(first)+' had '+(rec.type==='headinjury'?'a bump to the head':'an accident')+' at Little Puddings today.'):('There is a medication record for '+hsEsc(first)+' at Little Puddings.'))+' The details are in the attached PDF, which opens with your sign-in PIN.</p>'
     +'<p>Kindest regards<br>'+hsEsc(owner)+'<br><span style="color:#6B6460;font-size:12px">Grounded &amp; Curious Ltd trading as Little Puddings</span></p></div>';
-  const subject=(kind==='accident'?'Accident record ':'Medication record ')+((rec&&rec.ref)?rec.ref+' ':'')+'for '+first+' · Little Puddings';
+  const subject=(kind==='accident'?(rec.type==='headinjury'?'Head injury record ':rec.type==='incident'?'Incident record ':'Accident record '):'Medication record ')+((rec&&rec.ref)?rec.ref+' ':'')+'for '+first+' · Little Puddings';
   const payload={ message:{ subject:subject, body:{contentType:'HTML',content:bodyHtml}, toRecipients:[{emailAddress:{address:to}}], attachments:[{'@odata.type':'#microsoft.graph.fileAttachment', name:pdf.filename, contentType:'application/pdf', contentBytes:pdf.base64}] }, saveToSentItems:true };
   try{ const resp=await fetch('https://graph.microsoft.com/v1.0/me/sendMail',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(resp.status===202){ if(kind==='accident'){ rec.emailSentTo=to; rec.emailSentAt=hsToday()+' '+hsNow(); } else { rec.sharedTo=to; rec.sharedAt=hsToday()+' '+hsNow(); } markDirty(); if(odConnected) syncWithOneDrive(); showFlash('✓ Parent emailed automatically'); }
@@ -6620,12 +6621,13 @@ async function hsSendAccident(id, mode){
   const owner=(STAFF.find(s=>s.isOwner)||{}).name||'Little Puddings';
   const bodyHtml='<div style="font-family:Arial,sans-serif;color:#222">'
     +'<p>Dear parent or carer,</p>'
-    +'<p>'+hsEsc((c&&c.name)||r.childName)+' had '+(r.type==='headinjury'?'a bump to the head':'an accident')+' at Little Puddings today. The details are in the attached PDF, which opens with your sign-in PIN.</p>'
+    +(r.type==='headinjury'?'<p style="color:#A13A2A;font-weight:bold;font-size:16px">⚠ Head injury — please read</p>':'')
+    +'<p'+(r.type==='headinjury'?' style="color:#A13A2A"':'')+'>'+hsEsc((c&&c.name)||r.childName)+' had '+(r.type==='headinjury'?'a bump to the head':'an accident')+' at Little Puddings today. The details are in the attached PDF, which opens with your sign-in PIN.</p>'
     +(r.ref?'<p style="color:#6B6460;font-size:13px">Reference: <b>'+hsEsc(r.ref)+'</b></p>':'')
     +'<p>Kindest regards<br>'+hsEsc(owner)+'<br><span style="color:#6B6460;font-size:12px">Grounded &amp; Curious Ltd trading as Little Puddings</span></p>'
     +(mode==='test'?'<p style="color:#A13A2A;font-size:12px">This is a TEST copy sent from the trial, not a real parent notification.</p>':'')
     +'</div>';
-  const subject=(mode==='test'?'[TEST] ':'')+'Accident record '+(r.ref?r.ref+' ':'')+'for '+((c&&c.name)||r.childName)+' · Little Puddings';
+  const subject=(mode==='test'?'[TEST] ':'')+(r.type==='headinjury'?'Head injury record ':r.type==='incident'?'Incident record ':'Accident record ')+(r.ref?r.ref+' ':'')+'for '+((c&&c.name)||r.childName)+' · Little Puddings';
   const payload={ message:{ subject:subject, body:{contentType:'HTML', content:bodyHtml},
     toRecipients:[{emailAddress:{address:to}}],
     attachments:[{'@odata.type':'#microsoft.graph.fileAttachment', name:pdf.filename, contentType:'application/pdf', contentBytes:pdf.base64}] },
@@ -6770,7 +6772,7 @@ function hsShortDoseClose(){ HS.scFor=null; const ov=document.getElementById('hs
 function hsNextRef(childId, prefix){
   let max=0;
   const scan=arr=>{ if(!Array.isArray(arr)) return; arr.forEach(r=>{ if(r && r.childId===childId && typeof r.ref==='string'){ const m=r.ref.match(new RegExp('^'+prefix+'-(\\d+)$')); if(m){ const n=parseInt(m[1],10); if(n>max) max=n; } } }); };
-  if(prefix==='A') scan(healthRecords);
+  if(prefix==='A'||prefix==='I'||prefix==='H') scan(healthRecords);  // accidents, incidents, head injuries all live here
   else if(prefix==='M') scan(medications);
   else if(prefix==='E') scan(existingInjuries);
   else if(prefix==='C') scan(concerns);
@@ -6798,7 +6800,15 @@ function hsBackfillRefs(){
       }).forEach(r=>{ max++; r.ref=prefix+'-'+String(max).padStart(3,'0'); changed=true; });
     });
   };
-  doType(typeof healthRecords!=='undefined'?healthRecords:null,'A');
+  // Health records hold accidents (A), incidents (I) and head injuries (H). Correct any that
+  // carry the wrong prefix for their type, then fill any missing, each type in its own run.
+  if(Array.isArray(healthRecords)){
+    const wantPfx=r=> r.type==='headinjury'?'H':(r.type==='incident'?'I':'A');
+    healthRecords.forEach(r=>{ if(!r||!r.childId) return; if(typeof r.ref==='string'){ const mm=r.ref.match(/^([AIH])-\d+$/); if(mm && mm[1]!==wantPfx(r)){ r.ref=hsNextRef(r.childId, wantPfx(r)); changed=true; } } });
+    doType(healthRecords.filter(r=>r.type==='incident'),'I');
+    doType(healthRecords.filter(r=>r.type==='headinjury'),'H');
+    doType(healthRecords.filter(r=>!r.type||r.type==='accident'),'A');
+  }
   doType(typeof medications!=='undefined'?medications:null,'M');
   doType(typeof existingInjuries!=='undefined'?existingInjuries:null,'E');
   doType(typeof concerns!=='undefined'?concerns:null,'C');
