@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-h · H&S TRIAL (walled off from live) · A/I/H/M/E/C refs · red head-injury email · consistent chronology order · forgotten-injury</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-i · H&S TRIAL (walled off from live) · head injuries own tab · consistent newest-first order · A/I/H/M/E/C refs · red head-injury email</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6423,14 +6423,14 @@ function hsMgrScreen(){
 function hsChron(){
   const all=hsRecordsFor(HS.mchild);
   const chronTs=r=> r.createdAt || parseInt(String(r.id).replace(/\D/g,''),10) || 0;
-  const list=all.filter(r=>HS.mfilter==='all'||r.type===HS.mfilter||(HS.mfilter==='accident'&&r.type==='headinjury')).sort((a,b)=>chronTs(b)-chronTs(a));
+  const list=all.filter(r=>HS.mfilter==='all'||r.type===HS.mfilter).sort((a,b)=>chronTs(b)-chronTs(a));
   const byDay=["Mon","Tue","Wed","Thu","Fri"].map(d=>[d,all.filter(r=>r.day===d).length]); const mx=Math.max(1,...byDay.map(x=>x[1]));
   const lbl={accident:["Accident","p-ok"],incident:["Incident","p-ok"],headinjury:["Head injury","p-red"],existing:["Existing injury","p-ok"],concern:["Concern","p-red"]};
   const c=hsChild(HS.mchild);
   return `<div class="hs-toprow"><div><h1>Chronology</h1><p class="hs-sub">Accidents, incidents, injuries from home and concerns for this child. Only the DSL can see this.</p></div>
     <div class="hs-row" style="gap:8px;align-items:center"><select id="hsMchild" onchange="hsMchild()" style="width:auto">${CHILDREN.filter(c=>!c.archived).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${c.id}" ${c.id===HS.mchild?'selected':''}>${hsEsc(c.name)}${c.surname?' '+hsEsc(c.surname):''}</option>`).join('')}</select><button class="hs-btn" onclick="hsChronReportDownload(HS.mchild)">Report (PDF)</button></div></div>
   <div class="hs-grid2"><div class="hs-card hs-stack">
-    <div class="hs-chips">${[["all","All"],["accident","Accidents"],["incident","Incidents"],["existing","From home"],["concern","Concerns"]].map(([k,l])=>`<button class="hs-chip ${HS.mfilter===k?'on':''}" onclick="hsMfilter('${k}')">${l}</button>`).join('')}</div>
+    <div class="hs-chips">${[["all","All"],["accident","Accidents"],["headinjury","Head injuries"],["incident","Incidents"],["existing","From home"],["concern","Concerns"]].map(([k,l])=>`<button class="hs-chip ${HS.mfilter===k?'on':''}" onclick="hsMfilter('${k}')">${l}</button>`).join('')}</div>
     <div class="hs-tablewrap"><table class="hs-table"><thead><tr><th>Date</th><th>Type</th><th>Summary</th></tr></thead><tbody>${list.map(r=>`<tr style="cursor:pointer" onclick="hsChronOpen('${r.id}')"><td style="white-space:nowrap">${hsEsc(r.day)} ${hsEsc(r.date)}</td><td>${hsPill(...(lbl[r.type]||['—','p-off']))}</td><td>${r.ref?'<b>'+hsEsc(r.ref)+'</b> · ':''}${hsEsc(r.injury||r.what)}${r.area?' · '+hsEsc(r.area):''} · <span class="hs-small">${hsEsc(r.by)}</span></td></tr>`).join('')||'<tr><td colspan="3" class="hs-small">No entries yet.</td></tr>'}</tbody></table></div></div>
   <div class="hs-card hs-stack"><h2>Pattern by weekday</h2><div class="hs-vbars">${byDay.map(([d,n])=>`<div><b>${n}</b><i class="${n===mx&&n>0?'hot':''}" style="height:${n/mx*70}%"></i>${d}</div>`).join('')}</div>
     <div class="hs-info" style="background:var(--parchment)"><span style="font-family:'Playfair Display',serif;font-size:22px">${all.filter(r=>r.type!=='existing'&&r.type!=='concern').length}</span><br><span class="hs-small">accidents/incidents for ${hsEsc(c?hsChildName(c):'')}</span></div></div></div>`;
