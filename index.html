@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-n · H&S TRIAL (walled off from live) · follow-up notes + Close on chronology pop-up · acknowledged records drop off · tabs by ref number</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-o · H&S TRIAL (walled off from live) · follow-up notes with optional parent email (per note) · Close on chronology pop-up · tabs by ref number</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6229,9 +6229,13 @@ function hsApprove(id){ const r=hsRec(id), s=hsStaff(HS.staffId); if(!r) return;
 function hsDeleteDraft(id){ if(!confirm('Delete this draft? This cannot be undone.')) return; const i=healthRecords.findIndex(r=>r.id===id); if(i>=0) healthRecords.splice(i,1); markDirty(); if(odConnected) syncWithOneDrive(); showFlash('Draft deleted'); HS.view='home'; hsRender(); }
 function hsAddFollowup(id){
   const r=hsRec(id), s=hsStaff(HS.staffId); const el=document.getElementById('hsFu'); if(!el||!el.value.trim()) return;
+  const text=el.value.trim();
+  const doEmail = !!(document.getElementById('hsFuEmail') && document.getElementById('hsFuEmail').checked);
   r.followups = r.followups || [];
-  r.followups.push({by:s.name, at:hsToday()+' '+hsNow(), text:el.value.trim()});
-  markDirty(); if(odConnected) syncWithOneDrive(); showFlash('Comment added'); hsRender();
+  r.followups.push({by:s.name, at:hsToday()+' '+hsNow(), text:text, emailedToParent:doEmail});
+  markDirty(); if(odConnected) syncWithOneDrive();
+  if(doEmail){ hsFollowupEmail(r, text); } else { showFlash('Comment added'); }
+  hsRender();
 }
 function hsEmailPreview(id){ HS.modalRecord=id; hsRender(); }
 function hsCloseModal(){ HS.modalRecord=null; hsRender(); }
@@ -6394,8 +6398,9 @@ function hsRecordView(s){
     <div class="hs-card hs-stack">
       ${canApprove?`<h2>Approve</h2><p class="hs-small">Check it reads correctly, then approve. This makes the parent's copy.</p><button class="hs-btn pri wide" onclick="hsApprove('${r.id}')">Approve</button>`:''}
       ${r.status==='awaiting'&&!perm.approve?`<button class="hs-btn warn wide" onclick="hsDeleteDraft('${r.id}')">Delete draft</button>`:''}
-      ${locked?`<h2>Follow-up comments</h2>${(r.followups||[]).map(x=>`<div class="hs-fu"><span class="hs-small"><b>${hsEsc(x.by)}</b> · ${hsEsc(x.at)}</span><br>${hsEsc(x.text)}</div>`).join('')||'<p class="hs-small">None yet.</p>'}
+      ${locked?`<h2>Follow-up comments</h2>${(r.followups||[]).map(x=>`<div class="hs-fu"><span class="hs-small"><b>${hsEsc(x.by)}</b> · ${hsEsc(x.at)}${x.emailedToParent?' · <span style="color:#1A7A4A">emailed to parent</span>':''}</span><br>${hsEsc(x.text)}</div>`).join('')||'<p class="hs-small">None yet.</p>'}
         <div><label class="hs-lab">Add a follow-up comment</label><textarea id="hsFu" placeholder="Dated and signed with your name when saved"></textarea></div>
+        ${(hsFollowupEmailable(r) && c && c.parentEmail)?`<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#3a3a3a;margin:2px 0"><input type="checkbox" id="hsFuEmail" style="margin-top:3px"> Also email this update to the parent (${hsEsc(c.parentEmail)})</label>`:''}
         <button class="hs-btn pri wide" onclick="hsAddFollowup('${r.id}')">Add comment</button>`:''}
       <button class="hs-btn wide" onclick="hsGo('home')">Back to home</button>
     </div></div></div>`;
@@ -6531,6 +6536,30 @@ async function hsAutoSendToParent(kind, id){
     if(resp.status===202){ if(kind==='accident'){ rec.emailSentTo=to; rec.emailSentAt=hsToday()+' '+hsNow(); } else { rec.sharedTo=to; rec.sharedAt=hsToday()+' '+hsNow(); } markDirty(); if(odConnected) syncWithOneDrive(); showFlash('✓ Parent emailed automatically'); }
     else { showFlash('Saved, but the parent email did not send (error '+resp.status+'). Send it manually.'); }
   }catch(e){ showFlash('Saved, but the parent email did not send. Send it manually.'); }
+}
+function hsFollowupEmailable(r){ return !!(r && r.type && ['accident','incident','headinjury'].indexOf(r.type)>=0); }
+async function hsFollowupEmail(r, text){
+  const c=hsChild(r.childId);
+  const to=(c&&c.parentEmail)?c.parentEmail:'';
+  if(!to){ showFlash('Follow-up saved. No parent email set, so send the update manually.'); return; }
+  const token = await hsGetMailTokenSilent();
+  if(!token){ showFlash('Follow-up saved. Sign in once (send any record) and future updates email automatically.'); return; }
+  const owner=(STAFF.find(s=>s.isOwner)||{}).name||'Little Puddings';
+  const first=(c&&c.name)||r.childName||'your child';
+  const head=r.type==='headinjury';
+  const kindWord=head?'head injury':(r.type==='incident'?'incident':'accident');
+  const refStr=r.ref?(' '+r.ref):'';
+  const bodyHtml='<div style="font-family:Arial,sans-serif;color:#222"><p>Dear parent or carer,</p>'
+    +(head?'<p style="color:#A13A2A;font-weight:bold;font-size:16px">⚠ Head injury — please read</p>':'')
+    +'<p'+(head?' style="color:#A13A2A"':'')+'>Here is a follow-up update about the '+kindWord+' record'+hsEsc(refStr)+' for '+hsEsc(first)+' at Little Puddings:</p>'
+    +'<p style="padding:10px 14px;border-left:3px solid #1A7A4A;background:#E8F1EC;color:#222">'+hsEsc(text)+'</p>'
+    +'<p>Kindest regards<br>'+hsEsc(owner)+'<br><span style="color:#6B6460;font-size:12px">Grounded &amp; Curious Ltd trading as Little Puddings</span></p></div>';
+  const subject='Follow-up on '+kindWord+' record'+refStr+' for '+first+' · Little Puddings';
+  const payload={ message:{ subject:subject, body:{contentType:'HTML',content:bodyHtml}, toRecipients:[{emailAddress:{address:to}}] }, saveToSentItems:true };
+  try{ const resp=await fetch('https://graph.microsoft.com/v1.0/me/sendMail',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(resp.status===202){ showFlash('✓ Follow-up saved and emailed to the parent'); }
+    else { showFlash('Follow-up saved, but the email did not send (error '+resp.status+'). Send it manually.'); }
+  }catch(e){ showFlash('Follow-up saved, but the email did not send. Send it manually.'); }
 }
 async function hsGetMailToken(){
   if(typeof msalInstance==='undefined' || !msalInstance){ if(typeof initMSAL==='function'){ await initMSAL(); } }
@@ -6990,8 +7019,10 @@ function hsChronModal(){
     : [['Where',r.area],['What happened',r.what],['Injury and action',r.injury],['Afterwards',r.after],['Recorded by',r.by]];
   const dl = `<dl class="hs-kv">${r.ref?`<dt>Reference</dt><dd><b>${hsEsc(r.ref)}</b></dd>`:''}<dt>Date</dt><dd>${hsEsc((r.day?r.day+' ':'')+(r.date||''))}${r.time?' at '+hsEsc(r.time):''}</dd>${rows.filter(x=>x[1]).map(x=>`<dt>${hsEsc(x[0])}</dt><dd>${hsEsc(x[1])}</dd>`).join('')}</dl>`;
   const marks=(r.marks&&r.marks.length)?`<div>${hsFigs(r.marks,110)}${hsMarksLine(r.marks)}</div>`:'';
-  const fu=`<div style="border-top:1px solid #E4DDD3;padding-top:10px"><span class="hs-lab" style="margin:0">Follow-up notes</span>${(r.followups&&r.followups.length)?r.followups.slice().reverse().map(f=>`<div class="hs-fu"><span class="hs-small"><b>${hsEsc(f.by)}</b> · ${hsEsc(f.at)}</span><br>${hsEsc(f.text)}</div>`).join(''):'<p class="hs-small">None yet.</p>'}
+  const chPe=(hsChild(r.childId)||{}).parentEmail;
+  const fu=`<div style="border-top:1px solid #E4DDD3;padding-top:10px"><span class="hs-lab" style="margin:0">Follow-up notes</span>${(r.followups&&r.followups.length)?r.followups.slice().reverse().map(f=>`<div class="hs-fu"><span class="hs-small"><b>${hsEsc(f.by)}</b> · ${hsEsc(f.at)}${f.emailedToParent?' · <span style="color:#1A7A4A">emailed to parent</span>':''}</span><br>${hsEsc(f.text)}</div>`).join(''):'<p class="hs-small">None yet.</p>'}
     <textarea id="hsChronFu" placeholder="Add a dated follow-up note (signed with your name)"></textarea>
+    ${(hsFollowupEmailable(r) && chPe)?`<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#3a3a3a;margin:4px 0"><input type="checkbox" id="hsChronFuEmail" style="margin-top:3px"> Also email this update to the parent (${hsEsc(chPe)})</label>`:''}
     <button class="hs-btn" style="margin-top:6px" onclick="hsChronAddFollowup()">Add note</button></div>`;
   const dlBtn = isConcern?`<button class="hs-btn pri" onclick="hsConcernDownload('${id}')">Download (PDF)</button>` : (!isInjury?`<button class="hs-btn pri" onclick="hsAccidentDownload('${id}')">Download (PDF)</button>`:'');
   const manageBtn = isConcern?`<button class="hs-btn" onclick="hsChronCloseModal();HS.mview='concerns';HS.cviewId='${id}';hsRender()">Open to manage</button>`:'';
@@ -7004,9 +7035,13 @@ function hsChronModal(){
 function hsChronAddFollowup(){
   const id=HS.chronId; const r=hsChronFind(id); if(!r) return;
   const el=document.getElementById('hsChronFu'); if(!el||!el.value.trim()) return;
+  const text=el.value.trim();
+  const doEmail = !!(document.getElementById('hsChronFuEmail') && document.getElementById('hsChronFuEmail').checked);
   r.followups = r.followups || [];
-  r.followups.push({ at:hsToday()+' '+hsNow(), by:((hsStaff(HS.staffId)||{}).name)||'Manager', text:el.value.trim() });
-  markDirty(); if(odConnected) syncWithOneDrive(); showFlash('Follow-up note added'); hsRender();
+  r.followups.push({ at:hsToday()+' '+hsNow(), by:((hsStaff(HS.staffId)||{}).name)||'Manager', text:text, emailedToParent:doEmail });
+  markDirty(); if(odConnected) syncWithOneDrive();
+  if(doEmail){ hsFollowupEmail(r, text); } else { showFlash('Follow-up note added'); }
+  hsRender();
 }
 function hsChronReportDownload(childId){
   const repTs=r=> r.createdAt || parseInt(String(r.id).replace(/\D/g,''),10) || 0;
