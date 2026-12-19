@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-e · H&S TRIAL (walled off from live) · forgotten-injury · ref numbers (incl. medication) · mgr/dep fix</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-f · H&S TRIAL (walled off from live) · forgotten-injury · ref numbers (all records, incl. existing) · mgr/dep fix</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -1279,6 +1279,7 @@ async function syncWithOneDrive() {
       syncFailing = true;     // keep dataDirty so changes retry next tick
       console.error('Sync upload failed:', put.status);
     }
+    try{ hsBackfillRefs(); }catch(e){}
     updateConnStatus();
     renderAll();
     // Check school run after sync loads latest attendance
@@ -1355,6 +1356,7 @@ function loadLocal(){
     // If the device had unsynced changes when last closed, push them on next sync.
     dataDirty = !!d.pendingSync;
     console.log('Restored on-device data from', d.savedAt, '· pendingSync:', dataDirty);
+    try{ hsBackfillRefs(); }catch(e){}
   } catch(e){ console.warn('On-device load failed:', e); }
 }
 
@@ -1463,6 +1465,7 @@ function applyRestoredState(d){
     if(Array.isArray(d.termDates)) termDates = d.termDates;
     if(d.timesheet)             timesheet = d.timesheet;
     applyArchivedState();
+    try{ hsBackfillRefs(); }catch(e){}
     // Persist the restored state on the device, then push to OneDrive if connected.
     dataDirty = true;
     saveLocal();
@@ -6772,6 +6775,36 @@ function hsNextRef(childId, prefix){
   else if(prefix==='E') scan(existingInjuries);
   else if(prefix==='C') scan(concerns);
   return prefix+'-'+String(max+1).padStart(3,'0');
+}
+
+/* Give every existing record a reference number, continuing each child's run in creation
+   order. Idempotent: only fills records that have none, so it is safe to call on every load.
+   This brings records created before reference numbers existed up to date. */
+let hsRefsBackfilled=false;
+function hsBackfillRefs(){
+  let changed=false;
+  const doType=(arr,prefix)=>{
+    if(!Array.isArray(arr)) return;
+    const byChild={};
+    arr.forEach(r=>{ if(r&&r.childId){ (byChild[r.childId]=byChild[r.childId]||[]).push(r); } });
+    Object.keys(byChild).forEach(cid=>{
+      const items=byChild[cid];
+      let max=0;
+      items.forEach(r=>{ if(typeof r.ref==='string'){ const m=r.ref.match(new RegExp('^'+prefix+'-(\\d+)$')); if(m){ const n=parseInt(m[1],10); if(n>max) max=n; } } });
+      items.filter(r=>!(typeof r.ref==='string'&&r.ref)).sort((a,b)=>{
+        const ca=a.createdAt||parseInt(String(a.id).replace(/\D/g,''),10)||0;
+        const cb=b.createdAt||parseInt(String(b.id).replace(/\D/g,''),10)||0;
+        return ca-cb;
+      }).forEach(r=>{ max++; r.ref=prefix+'-'+String(max).padStart(3,'0'); changed=true; });
+    });
+  };
+  doType(typeof healthRecords!=='undefined'?healthRecords:null,'A');
+  doType(typeof medications!=='undefined'?medications:null,'M');
+  doType(typeof existingInjuries!=='undefined'?existingInjuries:null,'E');
+  doType(typeof concerns!=='undefined'?concerns:null,'C');
+  if(changed){ try{ markDirty(); }catch(e){} }
+  hsRefsBackfilled=true;
+  return changed;
 }
 
 /* ---- Forgotten existing injury ----
