@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-d · H&S TRIAL (separate test data, walled off from live) · forgotten-injury · ref numbers · mgr/dep fix · no live Excel writes</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-e · H&S TRIAL (walled off from live) · forgotten-injury · ref numbers (incl. medication) · mgr/dep fix</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -7128,8 +7128,9 @@ function hsDoseConfirm(id){
 function hsMedCard(m, perm){
   const st=hsMedStatus(m);
   return `<div class="hs-card hs-stack">
-    <div class="hs-row"><div><b>${hsEsc(m.name)}</b> <span class="hs-small">${m.kind==='short'?'short course':'long-term'}</span></div><div>${!m.reviewedAt?hsPill('New','p-wait')+' ':''}${hsPill(st.label, st.cls)}</div></div>
+    <div class="hs-row"><div><b>${m.ref?hsEsc(m.ref)+' · ':''}${hsEsc(m.name)}</b> <span class="hs-small">${m.kind==='short'?'short course':'long-term'}</span></div><div>${!m.reviewedAt?hsPill('New','p-wait')+' ':''}${hsPill(st.label, st.cls)}</div></div>
     <dl class="hs-kv">
+      ${m.ref?`<dt>Reference</dt><dd><b>${hsEsc(m.ref)}</b></dd>`:''}
       ${m.reason?`<dt>For</dt><dd>${hsEsc(m.reason)}</dd>`:''}
       <dt>Dose</dt><dd>${hsEsc(m.dose)}</dd>
       ${m.route?`<dt>How given</dt><dd>${hsEsc(m.route)}</dd>`:''}
@@ -7294,7 +7295,7 @@ function hsMedEmailModal(m){
   if(!m) return ''; const c=hsChild(m.childId); const pe=c&&c.parentEmail?c.parentEmail:'[parent email not set]';
   return `<div class="hs-ovl"><div class="hs-modal" style="max-width:640px">
     <div class="hs-email"><div class="hs-eh"><b>From:</b> Little Puddings &lt;susanne@groundedandcurious.co.uk&gt;<br><b>To:</b> ${hsEsc(pe)}<br><b>Subject:</b> Medication record ${m.ref?hsEsc(m.ref)+' ':''}for ${hsEsc(c?c.name:m.childName)} · Little Puddings<br>${hsPill('Medication record (PDF, opens with your PIN)','p-off')}${m.ref?' '+hsPill('Ref '+hsEsc(m.ref),'p-ok'):''}</div>
-    <div class="hs-eb"><span style="font-family:'Playfair Display',serif;font-size:19px;color:var(--forest)">Little Puddings</span><p>Dear parent or carer,</p><p>There is a medication record for ${hsEsc(c?c.name:m.childName)} at Little Puddings. The details are in the attached PDF, which opens with your sign-in PIN.</p></div></div>
+    <div class="hs-eb"><span style="font-family:'Playfair Display',serif;font-size:19px;color:var(--forest)">Little Puddings</span><p>Dear parent or carer,</p><p>There is a medication record for ${hsEsc(c?c.name:m.childName)} at Little Puddings. The details are in the attached PDF, which opens with your sign-in PIN.</p>${m.ref?`<p style="color:#6B6460;font-size:13px">Reference: <b>${hsEsc(m.ref)}</b></p>`:''}</div></div>
     <div class="hs-send" style="border-top:1px solid #DDD7D1;margin-top:10px;padding-top:12px">
       <div class="hs-small" style="margin-bottom:6px">Trial sending. Send a test copy to yourself first; only use "Send to parent" once you are happy.</div>
       <label class="hs-small">Send test copy to</label>
