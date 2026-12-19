@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-a · H&S TRIAL (separate test data, walled off from live) · forgotten-injury</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-b · H&S TRIAL (separate test data, walled off from live) · forgotten-injury · ref numbers</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6191,7 +6191,7 @@ function hsSaveAccident(){
   if(!c){ showFlash('Choose a child first'); return; }
   if(!f.aWhat || !f.aWhat.trim()){ showFlash('Please say what happened'); return; }
   const rec={ id:'hr_'+Date.now(), type:(f.kind==='Head injury'?'headinjury':(f.kind==='Incident'?'incident':'accident')),
-    childId:c.id, date:f.aDate||hsToday(), time:f.aTime||hsNow(),
+    childId:c.id, ref:hsNextRef(c.id,'A'), date:f.aDate||hsToday(), time:f.aTime||hsNow(),
     day:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date().getDay()],
     area:f.aWhere||'', what:f.aWhat||'', injury:f.aInj||'', after:f.aAfter||'',
     saw:f.saw||'', found:f.found||'', witness:f.witness||'',
@@ -6356,6 +6356,7 @@ function hsRecordView(s){
       <p class="hs-sub">${locked?'Confirmed. It can no longer be changed or deleted.':'Waiting for a senior to approve.'}</p></div>${locked?hsPill('Locked','p-dark'):hsPill('Waiting','p-wait')}</div>
     ${r.type==='headinjury'?'<div class="hs-info rose">Head injury: for anything beyond a minor bump, or any concern, the parent should have been phoned at the time.</div>':''}
     <div class="hs-grid2"><div class="hs-card hs-stack"><dl class="hs-kv">
+      ${r.ref?`<dt>Reference</dt><dd><b>${hsEsc(r.ref)}</b></dd>`:''}
       <dt>Child</dt><dd>${hsEsc(r.childName||hsChildFull(c))}</dd>
       <dt>Date of birth</dt><dd>${hsEsc(hsFmtDob(r.childDob||(c&&c.dob)))}</dd>
       <dt>Date and time</dt><dd>${hsEsc(r.date)} at ${hsEsc(r.time)}</dd>
@@ -6410,7 +6411,7 @@ function hsChron(){
     <div class="hs-row" style="gap:8px;align-items:center"><select id="hsMchild" onchange="hsMchild()" style="width:auto">${CHILDREN.filter(c=>!c.archived).sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${c.id}" ${c.id===HS.mchild?'selected':''}>${hsEsc(c.name)}${c.surname?' '+hsEsc(c.surname):''}</option>`).join('')}</select><button class="hs-btn" onclick="hsChronReportDownload(HS.mchild)">Report (PDF)</button></div></div>
   <div class="hs-grid2"><div class="hs-card hs-stack">
     <div class="hs-chips">${[["all","All"],["accident","Accidents"],["incident","Incidents"],["existing","From home"],["concern","Concerns"]].map(([k,l])=>`<button class="hs-chip ${HS.mfilter===k?'on':''}" onclick="hsMfilter('${k}')">${l}</button>`).join('')}</div>
-    <div class="hs-tablewrap"><table class="hs-table"><thead><tr><th>Date</th><th>Type</th><th>Summary</th></tr></thead><tbody>${list.map(r=>`<tr style="cursor:pointer" onclick="hsChronOpen('${r.id}')"><td style="white-space:nowrap">${hsEsc(r.day)} ${hsEsc(r.date)}</td><td>${hsPill(...(lbl[r.type]||['—','p-off']))}</td><td>${hsEsc(r.injury||r.what)}${r.area?' · '+hsEsc(r.area):''} · <span class="hs-small">${hsEsc(r.by)}</span></td></tr>`).join('')||'<tr><td colspan="3" class="hs-small">No entries yet.</td></tr>'}</tbody></table></div></div>
+    <div class="hs-tablewrap"><table class="hs-table"><thead><tr><th>Date</th><th>Type</th><th>Summary</th></tr></thead><tbody>${list.map(r=>`<tr style="cursor:pointer" onclick="hsChronOpen('${r.id}')"><td style="white-space:nowrap">${hsEsc(r.day)} ${hsEsc(r.date)}</td><td>${hsPill(...(lbl[r.type]||['—','p-off']))}</td><td>${r.ref?'<b>'+hsEsc(r.ref)+'</b> · ':''}${hsEsc(r.injury||r.what)}${r.area?' · '+hsEsc(r.area):''} · <span class="hs-small">${hsEsc(r.by)}</span></td></tr>`).join('')||'<tr><td colspan="3" class="hs-small">No entries yet.</td></tr>'}</tbody></table></div></div>
   <div class="hs-card hs-stack"><h2>Pattern by weekday</h2><div class="hs-vbars">${byDay.map(([d,n])=>`<div><b>${n}</b><i class="${n===mx&&n>0?'hot':''}" style="height:${n/mx*70}%"></i>${d}</div>`).join('')}</div>
     <div class="hs-info" style="background:var(--parchment)"><span style="font-family:'Playfair Display',serif;font-size:22px">${all.filter(r=>r.type!=='existing'&&r.type!=='concern').length}</span><br><span class="hs-small">accidents/incidents for ${hsEsc(c?hsChildName(c):'')}</span></div></div></div>`;
 }
@@ -6450,7 +6451,7 @@ function hsEmailModal(r){
   const c=hsChild(r.childId);
   const owner=(STAFF.find(s=>s.isOwner)||{}).name||'Little Puddings'; const pe=c&&c.parentEmail?c.parentEmail:'[parent email not set]';
   return `<div class="hs-ovl"><div class="hs-modal" style="max-width:640px">
-    <div class="hs-email"><div class="hs-eh"><b>From:</b> Little Puddings &lt;susanne@groundedandcurious.co.uk&gt;<br><b>To:</b> ${hsEsc(pe)}<br><b>Subject:</b> Accident record for ${hsEsc((hsChild(r.childId)||{}).name||r.childName)} · Little Puddings<br>${hsPill('Accident record (PDF, opens with your PIN)','p-off')}</div>
+    <div class="hs-email"><div class="hs-eh"><b>From:</b> Little Puddings &lt;susanne@groundedandcurious.co.uk&gt;<br><b>To:</b> ${hsEsc(pe)}<br><b>Subject:</b> Accident record ${r.ref?hsEsc(r.ref)+' ':''}for ${hsEsc((hsChild(r.childId)||{}).name||r.childName)} · Little Puddings<br>${hsPill('Accident record (PDF, opens with your PIN)','p-off')}${r.ref?' '+hsPill('Ref '+hsEsc(r.ref),'p-ok'):''}</div>
     <div class="hs-eb"><span style="font-family:'Playfair Display',serif;font-size:19px;color:var(--forest)">Little Puddings</span><p>Dear parent or carer,</p><p>${hsEsc((hsChild(r.childId)||{}).name||r.childName)} had ${r.type==='headinjury'?'a bump to the head':'an accident'} at Little Puddings today. The details are in the attached PDF, which opens with your sign-in PIN.</p>
     <div class="hs-info cream">When you sign ${hsEsc((hsChild(r.childId)||{}).name||r.childName)} out, the tablet will ask you to confirm you have read this.</div>
     <p>Kindest regards<br>${hsEsc(owner)}</p><p class="hs-small">Grounded &amp; Curious Ltd trading as Little Puddings.</p></div></div>
@@ -6496,7 +6497,7 @@ async function hsAutoSendToParent(kind, id){
   const bodyHtml='<div style="font-family:Arial,sans-serif;color:#222"><p>Dear parent or carer,</p>'
     +'<p>'+(kind==='accident'?(hsEsc(first)+' had '+(rec.type==='headinjury'?'a bump to the head':'an accident')+' at Little Puddings today.'):('There is a medication record for '+hsEsc(first)+' at Little Puddings.'))+' The details are in the attached PDF, which opens with your sign-in PIN.</p>'
     +'<p>Kindest regards<br>'+hsEsc(owner)+'<br><span style="color:#6B6460;font-size:12px">Grounded &amp; Curious Ltd trading as Little Puddings</span></p></div>';
-  const subject=(kind==='accident'?'Accident record for ':'Medication record for ')+first+' · Little Puddings';
+  const subject=(kind==='accident'?'Accident record ':'Medication record ')+((rec&&rec.ref)?rec.ref+' ':'')+'for '+first+' · Little Puddings';
   const payload={ message:{ subject:subject, body:{contentType:'HTML',content:bodyHtml}, toRecipients:[{emailAddress:{address:to}}], attachments:[{'@odata.type':'#microsoft.graph.fileAttachment', name:pdf.filename, contentType:'application/pdf', contentBytes:pdf.base64}] }, saveToSentItems:true };
   try{ const resp=await fetch('https://graph.microsoft.com/v1.0/me/sendMail',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(resp.status===202){ if(kind==='accident'){ rec.emailSentTo=to; rec.emailSentAt=hsToday()+' '+hsNow(); } else { rec.sharedTo=to; rec.sharedAt=hsToday()+' '+hsNow(); } markDirty(); if(odConnected) syncWithOneDrive(); showFlash('✓ Parent emailed automatically'); }
@@ -6538,6 +6539,7 @@ function hsAccidentPdfBase64(r, noLock){
   doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor('#222');
   const row=(label,val)=>{ y+=8; doc.setFont('helvetica','bold'); doc.text(label, 20, y); doc.setFont('helvetica','normal'); const lines=doc.splitTextToSize(String(val||''),120); doc.text(lines, 72, y); if(lines.length>1) y+=(lines.length-1)*5; };
   y+=4;
+  if(r.ref) row('Reference', r.ref);
   row('Child', r.childName||hsChildFull(c));
   row('Date of birth', hsFmtDob(r.childDob||(c&&c.dob)));
   row('Date and time', (r.date||'')+' at '+(r.time||''));
@@ -6603,10 +6605,11 @@ async function hsSendAccident(id, mode){
   const bodyHtml='<div style="font-family:Arial,sans-serif;color:#222">'
     +'<p>Dear parent or carer,</p>'
     +'<p>'+hsEsc((c&&c.name)||r.childName)+' had '+(r.type==='headinjury'?'a bump to the head':'an accident')+' at Little Puddings today. The details are in the attached PDF, which opens with your sign-in PIN.</p>'
+    +(r.ref?'<p style="color:#6B6460;font-size:13px">Reference: <b>'+hsEsc(r.ref)+'</b></p>':'')
     +'<p>Kindest regards<br>'+hsEsc(owner)+'<br><span style="color:#6B6460;font-size:12px">Grounded &amp; Curious Ltd trading as Little Puddings</span></p>'
     +(mode==='test'?'<p style="color:#A13A2A;font-size:12px">This is a TEST copy sent from the trial, not a real parent notification.</p>':'')
     +'</div>';
-  const subject=(mode==='test'?'[TEST] ':'')+'Accident record for '+((c&&c.name)||r.childName)+' · Little Puddings';
+  const subject=(mode==='test'?'[TEST] ':'')+'Accident record '+(r.ref?r.ref+' ':'')+'for '+((c&&c.name)||r.childName)+' · Little Puddings';
   const payload={ message:{ subject:subject, body:{contentType:'HTML', content:bodyHtml},
     toRecipients:[{emailAddress:{address:to}}],
     attachments:[{'@odata.type':'#microsoft.graph.fileAttachment', name:pdf.filename, contentType:'application/pdf', contentBytes:pdf.base64}] },
@@ -6637,7 +6640,7 @@ function pinSetInj(){ pinInjMode=true; pinMedMode=false; const sub=document.getE
 function hsParentInjOpen(childId){ HS.pinj={childId:childId, marks:[]}; HS.screen='pinj'; const ov=document.getElementById('hsOverlay'); ov.classList.add('vis'); hsRender(); }
 function hsParentInjClose(){ HS.pinj=null; HS.screen='login'; const ov=document.getElementById('hsOverlay'); ov.innerHTML=''; ov.classList.remove('vis'); }
 function hsParentInjRead(){ const f=HS.pinj; if(!f) return; const g=(k,id)=>{ const el=document.getElementById(id); if(el) f[k]=el.value; }; g('what','pifWhat'); g('how','pifHow'); g('when','pifWhen'); g('parentName','pifParent'); }
-function hsParentInjSave(){ hsParentInjRead(); const f=HS.pinj; const c=hsChild(f.childId); if(!c){ hsParentInjClose(); return; } if(!f.what||!f.what.trim()){ alert('Please say what the injury is'); return; } const rec={ id:'inj_'+Date.now(), childId:c.id, childName:hsChildFull(c), what:f.what.trim(), how:(f.how||'').trim(), whenHappened:(f.when||'').trim(), marks:f.marks||[], parentName:(f.parentName||'').trim(), by:(f.parentName||'Parent'), recordedAt:hsToday()+' '+hsNow(), date:hsToday(), addedByParent:true }; existingInjuries.push(rec); markDirty(); if(odConnected) syncWithOneDrive(); hsParentInjClose(); if(typeof updateStatusBar==='function') updateStatusBar(); showFlash('✓ Injury noted for '+c.name+'. Staff have a record it happened before today.'); }
+function hsParentInjSave(){ hsParentInjRead(); const f=HS.pinj; const c=hsChild(f.childId); if(!c){ hsParentInjClose(); return; } if(!f.what||!f.what.trim()){ alert('Please say what the injury is'); return; } const rec={ id:'inj_'+Date.now(), childId:c.id, ref:hsNextRef(c.id,'E'), childName:hsChildFull(c), what:f.what.trim(), how:(f.how||'').trim(), whenHappened:(f.when||'').trim(), marks:f.marks||[], parentName:(f.parentName||'').trim(), by:(f.parentName||'Parent'), recordedAt:hsToday()+' '+hsNow(), date:hsToday(), addedByParent:true }; existingInjuries.push(rec); markDirty(); if(odConnected) syncWithOneDrive(); hsParentInjClose(); if(typeof updateStatusBar==='function') updateStatusBar(); showFlash('✓ Injury noted for '+c.name+'. Staff have a record it happened before today.'); }
 function hsParentInjForm(){
   const f=HS.pinj||{}; const c=hsChild(f.childId);
   return hsHeader('Existing injury', '<button class="hs-pill btn" onclick="hsParentInjClose()">Cancel</button>')+`<div class="hs-main">
@@ -6702,8 +6705,8 @@ function hsParentAckConfirm(){
 }
 function hsAckModalHtml(childId,pend){
   const c=hsChild(childId);
-  const accItems=pend.acc.map(r=>`<div class="hs-row"><div><b>${r.type==='headinjury'?'Bump to the head':r.type==='incident'?'Incident':'Accident'}</b> · ${hsEsc(r.date)}<br><span class="hs-small">${hsEsc(r.what||'')}</span></div></div>`).join('');
-  const medItems=pend.meds.map(m=>{ const nd=(m.doses||[]).filter(d=>!d.ackAt); return `<div class="hs-row"><div><b>Medication given: ${hsEsc(m.name)}</b><br><span class="hs-small">${nd.map(d=>hsEsc(d.at+' · '+(d.dose||''))).join('<br>')}</span></div></div>`; }).join('');
+  const accItems=pend.acc.map(r=>`<div class="hs-row"><div><b>${r.type==='headinjury'?'Bump to the head':r.type==='incident'?'Incident':'Accident'}</b>${r.ref?` <span class="hs-small">(ref ${hsEsc(r.ref)})</span>`:''} · ${hsEsc(r.date)}<br><span class="hs-small">${hsEsc(r.what||'')}</span></div></div>`).join('');
+  const medItems=pend.meds.map(m=>{ const nd=(m.doses||[]).filter(d=>!d.ackAt); return `<div class="hs-row"><div><b>Medication given: ${hsEsc(m.name)}</b>${m.ref?` <span class="hs-small">(ref ${hsEsc(m.ref)})</span>`:''}<br><span class="hs-small">${nd.map(d=>hsEsc(d.at+' · '+(d.dose||''))).join('<br>')}</span></div></div>`; }).join('');
   return `<div class="hs-main">
     <div class="hs-toprow"><div><h1 style="color:#A13A2A">⚠ Please acknowledge before you go</h1><p class="hs-sub">For ${hsEsc(c?hsChildName(c):'your child')}. Please confirm you have been told about the following. A copy has been emailed to you. The sign-out is confirmed on the next screen.</p></div></div>
     <div class="hs-card hs-stack" style="border:3px solid #A13A2A;background:#F4DEDA">
@@ -6744,6 +6747,20 @@ function hsShortDoseSave(){
 }
 function hsShortDoseClose(){ HS.scFor=null; const ov=document.getElementById('hsOverlay'); if(ov){ ov.innerHTML=''; ov.classList.remove('vis'); } }
 
+/* ---- Per-child reference numbers ----
+   Each child has their own run, from 001, by type: A accidents (incl. head bumps and
+   incidents), M medication, E existing injuries from home, C concerns. The number is
+   assigned once at creation and never reused, even if a later record is deleted. */
+function hsNextRef(childId, prefix){
+  let max=0;
+  const scan=arr=>{ if(!Array.isArray(arr)) return; arr.forEach(r=>{ if(r && r.childId===childId && typeof r.ref==='string'){ const m=r.ref.match(new RegExp('^'+prefix+'-(\\d+)$')); if(m){ const n=parseInt(m[1],10); if(n>max) max=n; } } }); };
+  if(prefix==='A') scan(healthRecords);
+  else if(prefix==='M') scan(medications);
+  else if(prefix==='E') scan(existingInjuries);
+  else if(prefix==='C') scan(concerns);
+  return prefix+'-'+String(max+1).padStart(3,'0');
+}
+
 /* ---- Forgotten existing injury ----
    Staff log that a parent forgot to tell us about an injury from home. It is saved
    "awaiting parent details". At the parent's next sign-in or sign-out they are prompted
@@ -6770,7 +6787,7 @@ function hsStaffInjSave(){
   const c=hsChild(info.childId), s=hsStaff(HS.staffId);
   const el=document.getElementById('siNote'); const note=el?el.value.trim():'';
   if(!note){ alert('Please note what you have noticed'); return; }
-  existingInjuries.push({ id:'inj_'+Date.now(), childId:c.id, childName:hsChildFull(c), what:'', how:'', whenHappened:'', marks:[], staffNote:note, status:'awaiting', loggedByStaff:true, loggedBy:(s?s.name:'Staff'), by:(s?s.name:'Staff'), recordedAt:hsToday()+' '+hsNow(), date:hsToday() });
+  existingInjuries.push({ id:'inj_'+Date.now(), childId:c.id, ref:hsNextRef(c.id,'E'), childName:hsChildFull(c), what:'', how:'', whenHappened:'', marks:[], staffNote:note, status:'awaiting', loggedByStaff:true, loggedBy:(s?s.name:'Staff'), by:(s?s.name:'Staff'), recordedAt:hsToday()+' '+hsNow(), date:hsToday() });
   markDirty(); if(odConnected) syncWithOneDrive();
   HS.staffInj=null; const ov=document.getElementById('hsOverlay'); if(ov){ ov.innerHTML=''; ov.classList.remove('vis'); }
   if(typeof updateStatusBar==='function') updateStatusBar();
@@ -6825,7 +6842,7 @@ function hsConcernSave(){
   hsConcernRead(); const f=HS.cform, s=hsStaff(HS.staffId), c=hsChild(f.childId);
   if(!c){ showFlash('Choose a child first'); return; }
   if(!f.what || !f.what.trim()){ showFlash('Please record what you saw or heard'); return; }
-  const rec={ id:'con_'+Date.now(), childId:c.id, childName:hsChildFull(c), childDob:c.dob||'',
+  const rec={ id:'con_'+Date.now(), childId:c.id, ref:hsNextRef(c.id,'C'), childName:hsChildFull(c), childDob:c.dob||'',
     date:hsToday(), time:hsNow(), day:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date().getDay()],
     cat:f.cat||'', what:f.what.trim(), said:(f.said||'').trim(), didsay:(f.didsay||'').trim(),
     where:(f.where||'').trim(), others:(f.others||'').trim(), action:(f.action||'').trim(),
@@ -6983,11 +7000,11 @@ function hsInjuriesScreen(s){
   const card=(x)=>{
     const awaiting = x.status==='awaiting';
     if(awaiting) return `<div class="hs-card hs-stack" style="border:2px solid #D4A017;background:#FBF3DC">
-      <div class="hs-row"><div><b>${hsEsc(x.staffNote||'Injury noticed')}</b> ${hsPill('Awaiting parent details','p-wait')}</div><span class="hs-small">${hsEsc(x.recordedAt||x.date||'')}</span></div>
+      <div class="hs-row"><div><b>${x.ref?hsEsc(x.ref)+' · ':''}${hsEsc(x.staffNote||'Injury noticed')}</b> ${hsPill('Awaiting parent details','p-wait')}</div><span class="hs-small">${hsEsc(x.recordedAt||x.date||'')}</span></div>
       <dl class="hs-kv"><dt>Noticed by</dt><dd>${hsEsc(x.loggedBy||'Staff')}</dd><dt>Next step</dt><dd>Parent completes how &amp; when at their next sign-in or sign-out</dd></dl>
       ${perm.approve?`<div class="hs-row"><button class="hs-btn warn" onclick="hsForgotInjCancel('${x.id}')">Cancel request</button></div>`:''}</div>`;
     return `<div class="hs-card hs-stack">
-    <div class="hs-row"><div><b>${hsEsc(x.what)}</b> ${x.reviewedAt?hsPill('Acknowledged','p-ok'):hsPill('New','p-wait')}</div><span class="hs-small">${hsEsc(x.recordedAt||x.date||'')}</span></div>
+    <div class="hs-row"><div><b>${x.ref?hsEsc(x.ref)+' · ':''}${hsEsc(x.what)}</b> ${x.reviewedAt?hsPill('Acknowledged','p-ok'):hsPill('New','p-wait')}</div><span class="hs-small">${hsEsc(x.recordedAt||x.date||'')}</span></div>
     <dl class="hs-kv">${x.how?`<dt>How</dt><dd>${hsEsc(x.how)}</dd>`:''}${x.whenHappened?`<dt>When</dt><dd>${hsEsc(x.whenHappened)}</dd>`:''}${x.bodyNote?`<dt>Where</dt><dd>${hsEsc(x.bodyNote)}</dd>`:''}<dt>Reported by</dt><dd>${hsEsc(x.parentName||x.by||'Parent')}</dd>${x.loggedByStaff?`<dt>Originally flagged by</dt><dd>${hsEsc(x.loggedBy||'')}</dd>`:''}${x.reviewedAt?`<dt>Acknowledged</dt><dd>${hsEsc(x.reviewedBy||'')} ${hsEsc(x.reviewedAt)}</dd>`:''}</dl>
     ${(x.marks&&x.marks.length)?`<div>${hsFigs(x.marks,110)}${hsMarksLine(x.marks)}</div>`:''}
     ${(!x.reviewedAt&&perm.approve)?`<div class="hs-row"><button class="hs-btn" onclick="hsInjAck('${x.id}')">Acknowledge</button></div>`:''}</div>`;
@@ -7012,7 +7029,7 @@ function hsParentMedSave(){
   if(!f.dose||!f.dose.trim()){ alert('Please add the dose'); return; }
   if(f.kind==='short' && (!f.startDate||!f.days)){ alert('Please add the start date and number of days'); return; }
   if(!f.consent){ alert('Please tick that you give permission'); return; }
-  const rec={ id:'med_'+Date.now(), kind:f.kind, childId:c.id, childName:hsChildFull(c), name:f.name.trim(), reason:(f.reason||'').trim(), dose:(f.dose||'').trim(), route:(f.route||'').trim(), times:(f.times||'').trim(), startDate:f.kind==='short'?(f.startDate||hsToday()):'', days:f.kind==='short'?(f.days||''):'', lastDoseHome:(f.lastDoseHome||'').trim(), parentName:(f.parentName||'').trim(), consentAt:hsToday()+' '+hsNow(), training:'', addedByParent:true, by:(f.parentName||'Parent'), createdAt:Date.now(), status:'active', doses:[] };
+  const rec={ id:'med_'+Date.now(), kind:f.kind, childId:c.id, ref:hsNextRef(c.id,'M'), childName:hsChildFull(c), name:f.name.trim(), reason:(f.reason||'').trim(), dose:(f.dose||'').trim(), route:(f.route||'').trim(), times:(f.times||'').trim(), startDate:f.kind==='short'?(f.startDate||hsToday()):'', days:f.kind==='short'?(f.days||''):'', lastDoseHome:(f.lastDoseHome||'').trim(), parentName:(f.parentName||'').trim(), consentAt:hsToday()+' '+hsNow(), training:'', addedByParent:true, by:(f.parentName||'Parent'), createdAt:Date.now(), status:'active', doses:[] };
   medications.push(rec); markDirty(); if(odConnected) syncWithOneDrive(); hsParentMedClose(); if(typeof updateStatusBar==='function') updateStatusBar(); showFlash('✓ Medication added for '+c.name+'. Staff will give it and keep the record.');
 }
 function hsParentMedForm(){
@@ -7069,7 +7086,7 @@ function hsMedSave(){
   if(!f.dose || !f.dose.trim()){ showFlash('Add the dose'); return; }
   if(f.kind==='short' && (!f.startDate || !f.days)){ showFlash('Add the start date and number of days'); return; }
   if(!f.consent){ showFlash('Tick that the parent has given permission'); return; }
-  const rec={ id:'med_'+Date.now(), kind:f.kind, childId:c.id, childName:hsChildFull(c),
+  const rec={ id:'med_'+Date.now(), kind:f.kind, childId:c.id, ref:hsNextRef(c.id,'M'), childName:hsChildFull(c),
     name:f.name.trim(), reason:(f.reason||'').trim(), dose:(f.dose||'').trim(),
     route:(f.route||'').trim(), times:(f.times||'').trim(),
     startDate:f.kind==='short'?(f.startDate||hsToday()):(f.startDate||''), days:f.kind==='short'?(f.days||''):'',
@@ -7126,6 +7143,7 @@ function hsMedCard(m, perm){
 function hsMedDownload(id){ const m=hsMedById(id); if(!m){ showFlash('Not found'); return; } if(!window.jspdf){ showFlash('PDF tool not loaded, check the connection'); return; } const pdf=hsMedPdfBase64(m,true); const a=document.createElement('a'); a.href='data:application/pdf;base64,'+pdf.base64; a.download=pdf.filename; document.body.appendChild(a); a.click(); a.remove(); }
 function hsMedWriteSection(doc,m,y){
   const row=(label,val)=>{ if(val==null||val==='') return; y+=7; if(y>278){doc.addPage(); y=20;} doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor('#222'); doc.text(label,20,y); doc.setFont('helvetica','normal'); const L=doc.splitTextToSize(String(val),118); doc.text(L,74,y); if(L.length>1) y+=(L.length-1)*5; };
+  if(m.ref) row('Reference',m.ref);
   row('Type',m.kind==='short'?'Short course':'Long-term'); row('For',m.reason); row('Dose',m.dose); row('How given',m.route); row('When',m.times);
   if(m.kind==='short') row('Course',(m.startDate||'')+' for '+(m.days||'')+' day'+(String(m.days)==='1'?'':'s'));
   row('Last dose at home',m.lastDoseHome); row('Parent consent',(m.parentName?m.parentName+', ':'')+(m.consentAt||'')); row('Staff training',m.training); row('Status',m.status==='ended'?'Ended':'Active');
@@ -7210,6 +7228,7 @@ function hsMedPdfBase64(m, noLock){
   doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor('#222');
   const row=(label,val)=>{ if(val==null||val==='') return; y+=8; doc.setFont('helvetica','bold'); doc.text(label,20,y); doc.setFont('helvetica','normal'); const L=doc.splitTextToSize(String(val),120); doc.text(L,72,y); if(L.length>1) y+=(L.length-1)*5; };
   y+=4;
+  if(m.ref) row('Reference', m.ref);
   row('Child', m.childName||hsChildFull(c));
   row('Date of birth', hsFmtDob(c&&c.dob));
   row('Medicine', m.name);
@@ -7246,10 +7265,11 @@ async function hsSendMed(id, mode){
   const bodyHtml='<div style="font-family:Arial,sans-serif;color:#222">'
     +'<p>Dear parent or carer,</p>'
     +'<p>There is a medication record for '+hsEsc(first)+' at Little Puddings. The details are in the attached PDF, which opens with your sign-in PIN.</p>'
+    +(m.ref?'<p style="color:#6B6460;font-size:13px">Reference: <b>'+hsEsc(m.ref)+'</b></p>':'')
     +'<p>Kindest regards<br>'+hsEsc(owner)+'<br><span style="color:#6B6460;font-size:12px">Grounded &amp; Curious Ltd trading as Little Puddings</span></p>'
     +(mode==='test'?'<p style="color:#A13A2A;font-size:12px">This is a TEST copy sent from the trial, not a real parent notification.</p>':'')
     +'</div>';
-  const subject=(mode==='test'?'[TEST] ':'')+'Medication record for '+first+' · Little Puddings';
+  const subject=(mode==='test'?'[TEST] ':'')+'Medication record '+(m.ref?m.ref+' ':'')+'for '+first+' · Little Puddings';
   const payload={ message:{ subject:subject, body:{contentType:'HTML',content:bodyHtml}, toRecipients:[{emailAddress:{address:to}}], attachments:[{'@odata.type':'#microsoft.graph.fileAttachment', name:pdf.filename, contentType:'application/pdf', contentBytes:pdf.base64}] }, saveToSentItems:true };
   setS('Sending to '+hsEsc(to)+'…');
   try{ const resp=await fetch('https://graph.microsoft.com/v1.0/me/sendMail',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -7260,7 +7280,7 @@ async function hsSendMed(id, mode){
 function hsMedEmailModal(m){
   if(!m) return ''; const c=hsChild(m.childId); const pe=c&&c.parentEmail?c.parentEmail:'[parent email not set]';
   return `<div class="hs-ovl"><div class="hs-modal" style="max-width:640px">
-    <div class="hs-email"><div class="hs-eh"><b>From:</b> Little Puddings &lt;susanne@groundedandcurious.co.uk&gt;<br><b>To:</b> ${hsEsc(pe)}<br><b>Subject:</b> Medication record for ${hsEsc(c?c.name:m.childName)} · Little Puddings<br>${hsPill('Medication record (PDF, opens with your PIN)','p-off')}</div>
+    <div class="hs-email"><div class="hs-eh"><b>From:</b> Little Puddings &lt;susanne@groundedandcurious.co.uk&gt;<br><b>To:</b> ${hsEsc(pe)}<br><b>Subject:</b> Medication record ${m.ref?hsEsc(m.ref)+' ':''}for ${hsEsc(c?c.name:m.childName)} · Little Puddings<br>${hsPill('Medication record (PDF, opens with your PIN)','p-off')}${m.ref?' '+hsPill('Ref '+hsEsc(m.ref),'p-ok'):''}</div>
     <div class="hs-eb"><span style="font-family:'Playfair Display',serif;font-size:19px;color:var(--forest)">Little Puddings</span><p>Dear parent or carer,</p><p>There is a medication record for ${hsEsc(c?c.name:m.childName)} at Little Puddings. The details are in the attached PDF, which opens with your sign-in PIN.</p></div></div>
     <div class="hs-send" style="border-top:1px solid #DDD7D1;margin-top:10px;padding-top:12px">
       <div class="hs-small" style="margin-bottom:6px">Trial sending. Send a test copy to yourself first; only use "Send to parent" once you are happy.</div>
