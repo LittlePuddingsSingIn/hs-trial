@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-i · H&S TRIAL (walled off from live) · head injuries own tab · consistent newest-first order · A/I/H/M/E/C refs · red head-injury email</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-j · H&S TRIAL (walled off from live) · head injuries own tab · newest-first everywhere · A/I/H/M/E/C refs · red head-injury email</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6103,10 +6103,11 @@ function hsRecordsFor(childId,type){
   const base=healthRecords.filter(r=>r.childId===childId);
   const inj=(typeof existingInjuries!=='undefined'?existingInjuries:[]).filter(x=>x.childId===childId && x.status!=='awaiting').map(x=>({ ...x, type:'existing', injury:x.what, createdAt:(x.createdAt||parseInt(String(x.id).replace(/\D/g,''),10)||0) }));
   const con=(typeof concerns!=='undefined'?concerns:[]).filter(x=>x.childId===childId).map(x=>({ ...x, type:'concern', injury:x.what }));
-  const ts=r=> r.createdAt || parseInt(String(r.id).replace(/\D/g,''),10) || 0;
+  const ts=r=>{ const n=Number(r.createdAt); return (isFinite(n)&&n>0)?n:(parseInt(String(r.id).replace(/\D/g,''),10)||0); };
+  const refNum=r=>{ const m=String(r.ref||'').match(/(\d+)/); return m?parseInt(m[1],10):0; };
   return base.concat(inj,con)
     .filter(r=>(!type||type==='all'||r.type===type))
-    .sort((a,b)=> ts(b)-ts(a));   // newest first, consistent across every filter
+    .sort((a,b)=> (ts(b)-ts(a)) || (refNum(b)-refNum(a)));   // newest first, ref as a guaranteed tiebreaker
 }
 
 /* ---- open / close / lock ---- */
@@ -6422,8 +6423,9 @@ function hsMgrScreen(){
 }
 function hsChron(){
   const all=hsRecordsFor(HS.mchild);
-  const chronTs=r=> r.createdAt || parseInt(String(r.id).replace(/\D/g,''),10) || 0;
-  const list=all.filter(r=>HS.mfilter==='all'||r.type===HS.mfilter).sort((a,b)=>chronTs(b)-chronTs(a));
+  const chronTs=r=>{ const n=Number(r.createdAt); return (isFinite(n)&&n>0)?n:(parseInt(String(r.id).replace(/\D/g,''),10)||0); };
+  const chronRef=r=>{ const m=String(r.ref||'').match(/(\d+)/); return m?parseInt(m[1],10):0; };
+  const list=all.filter(r=>HS.mfilter==='all'||r.type===HS.mfilter).sort((a,b)=>(chronTs(b)-chronTs(a))||(chronRef(b)-chronRef(a)));
   const byDay=["Mon","Tue","Wed","Thu","Fri"].map(d=>[d,all.filter(r=>r.day===d).length]); const mx=Math.max(1,...byDay.map(x=>x[1]));
   const lbl={accident:["Accident","p-ok"],incident:["Incident","p-ok"],headinjury:["Head injury","p-red"],existing:["Existing injury","p-ok"],concern:["Concern","p-red"]};
   const c=hsChild(HS.mchild);
