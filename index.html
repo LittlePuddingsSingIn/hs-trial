@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-l · H&S TRIAL (walled off from live) · acknowledged records drop off home list · tabs by ref number · head injuries own tab</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-m · H&S TRIAL (walled off from live) · follow-up notes robust · acknowledged records drop off · tabs by ref number</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -6229,6 +6229,7 @@ function hsApprove(id){ const r=hsRec(id), s=hsStaff(HS.staffId); if(!r) return;
 function hsDeleteDraft(id){ if(!confirm('Delete this draft? This cannot be undone.')) return; const i=healthRecords.findIndex(r=>r.id===id); if(i>=0) healthRecords.splice(i,1); markDirty(); if(odConnected) syncWithOneDrive(); showFlash('Draft deleted'); HS.view='home'; hsRender(); }
 function hsAddFollowup(id){
   const r=hsRec(id), s=hsStaff(HS.staffId); const el=document.getElementById('hsFu'); if(!el||!el.value.trim()) return;
+  r.followups = r.followups || [];
   r.followups.push({by:s.name, at:hsToday()+' '+hsNow(), text:el.value.trim()});
   markDirty(); if(odConnected) syncWithOneDrive(); showFlash('Comment added'); hsRender();
 }
@@ -6393,7 +6394,7 @@ function hsRecordView(s){
     <div class="hs-card hs-stack">
       ${canApprove?`<h2>Approve</h2><p class="hs-small">Check it reads correctly, then approve. This makes the parent's copy.</p><button class="hs-btn pri wide" onclick="hsApprove('${r.id}')">Approve</button>`:''}
       ${r.status==='awaiting'&&!perm.approve?`<button class="hs-btn warn wide" onclick="hsDeleteDraft('${r.id}')">Delete draft</button>`:''}
-      ${locked?`<h2>Follow-up comments</h2>${r.followups.map(x=>`<div class="hs-fu"><span class="hs-small"><b>${hsEsc(x.by)}</b> · ${hsEsc(x.at)}</span><br>${hsEsc(x.text)}</div>`).join('')||'<p class="hs-small">None yet.</p>'}
+      ${locked?`<h2>Follow-up comments</h2>${(r.followups||[]).map(x=>`<div class="hs-fu"><span class="hs-small"><b>${hsEsc(x.by)}</b> · ${hsEsc(x.at)}</span><br>${hsEsc(x.text)}</div>`).join('')||'<p class="hs-small">None yet.</p>'}
         <div><label class="hs-lab">Add a follow-up comment</label><textarea id="hsFu" placeholder="Dated and signed with your name when saved"></textarea></div>
         <button class="hs-btn pri wide" onclick="hsAddFollowup('${r.id}')">Add comment</button>`:''}
       <button class="hs-btn wide" onclick="hsGo('home')">Back to home</button>
