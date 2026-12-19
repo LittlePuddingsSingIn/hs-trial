@@ -593,7 +593,7 @@
     </div>
   </div>
 </div>
-<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-b · H&S TRIAL (separate test data, walled off from live) · forgotten-injury · ref numbers</div>
+<div class="footer-note">Little Puddings · Grounded &amp; Curious Ltd · 2026–2027 · build 19Dec-d · H&S TRIAL (separate test data, walled off from live) · forgotten-injury · ref numbers · mgr/dep fix · no live Excel writes</div>
 
 <!-- PAY WORKBOOK EXPORT PREVIEW OVERLAY -->
 <div class="overlay" id="payPreviewOv">
@@ -1587,6 +1587,8 @@ function invoiceFileName(child){
 }
 
 async function writeToExcel(child, date, att) {
+  return; // TRIAL: never write to the live invoice or register spreadsheets. The trial only
+          // syncs its own separate JSON file; it must not touch any live Excel file.
   if (!odConnected || !odAccessToken) return;
   try {
     const fileName = encodeURIComponent(invoiceFileName(child));
@@ -2116,15 +2118,18 @@ function setMgrPinText(name, sub){
   const n=document.getElementById('mgrPinName'), s=document.getElementById('mgrPinSub');
   if(n) n.textContent=name; if(s) s.textContent=sub;
 }
-function openMgrPinModal(){
+let mgrPinRole='manager';   // which button was pressed: only that role's PIN is accepted
+function openMgrPinModal(role){
+  mgrPinRole = (role==='deputy') ? 'deputy' : 'manager';
   adminSetMode=false; adminSetRole=null; adminSetFirst='';
   mgrPinEntry='';updateMgrDots();
   document.getElementById('mgrPinErr').textContent='';
-  setMgrPinText('Manager Access','Enter manager or deputy PIN');
+  if(mgrPinRole==='manager') setMgrPinText('Manager Access','Enter your manager PIN');
+  else setMgrPinText('Deputy Access','Enter your deputy PIN');
   document.getElementById('mgrPinOv').classList.add('vis');
 }
-function mgrBtnClick(){ if(elevated()){exitMode();return;} openMgrPinModal(); }
-function depBtnClick(){ if(elevated()){exitMode();return;} openMgrPinModal(); }
+function mgrBtnClick(){ if(elevated()){exitMode();return;} openMgrPinModal('manager'); }
+function depBtnClick(){ if(elevated()){exitMode();return;} openMgrPinModal('deputy'); }
 function exitMode(){ if(managerMode)exitManager(); else if(deputyMode)exitDeputy(); }
 function closeMgrPin(){
   document.getElementById('mgrPinOv').classList.remove('vis');
@@ -2142,15 +2147,23 @@ function mgrPinError(msg){
   setTimeout(()=>{mgrPinShaking=false;mgrPinEntry='';updateMgrDots();},450);
 }
 function checkMgrPin(){
-  // A sentinel default still logs in, but sends you straight to choosing a new PIN.
-  if(mgrPinEntry===managerPin){
-    if(managerPin===MANAGER_PIN_DEFAULT){ startAdminPinSet('manager'); }
-    else { closeMgrPin(); enterManager(); }
-  } else if(mgrPinEntry===deputyPin){
-    if(deputyPin===DEPUTY_PIN_DEFAULT){ startAdminPinSet('deputy'); }
-    else { closeMgrPin(); enterDeputy(); }
+  // Only the role whose button was pressed is accepted, so the Manager button never lands
+  // you in Deputy and vice versa. A sentinel default still logs in, but sends you straight
+  // to choosing a new PIN.
+  if(mgrPinRole==='manager'){
+    if(mgrPinEntry===managerPin){
+      if(managerPin===MANAGER_PIN_DEFAULT){ startAdminPinSet('manager'); }
+      else { closeMgrPin(); enterManager(); }
+    } else {
+      mgrPinError(mgrPinEntry===deputyPin ? 'That is the deputy PIN — tap Deputy' : 'Incorrect manager PIN');
+    }
   } else {
-    mgrPinError('Incorrect PIN');
+    if(mgrPinEntry===deputyPin){
+      if(deputyPin===DEPUTY_PIN_DEFAULT){ startAdminPinSet('deputy'); }
+      else { closeMgrPin(); enterDeputy(); }
+    } else {
+      mgrPinError(mgrPinEntry===managerPin ? 'That is the manager PIN — tap Manager' : 'Incorrect deputy PIN');
+    }
   }
 }
 // Begin choosing a new PIN for this role (modal stays open; keypad now feeds the set flow).
