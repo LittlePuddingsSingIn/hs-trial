@@ -51,7 +51,7 @@ ol li,ul li{margin-bottom:8px}
 <div class="wrap">
 <header><img id="logo" src="https://littlepuddingssingin.github.io/little-puddings-signin/logo.png" crossorigin="anonymous" alt="Little Puddings toy aeroplane" onerror="this.style.display='none'"><h1>Invoices</h1><div class="mode" id="mode"></div></header>
 <nav class="tabs" id="nav"></nav><main id="main"></main>
-<p class="muted">Little Puddings · Grounded &amp; Curious Ltd · build 28Dec-inv-a · INVOICE TRIAL</p></div>
+<p class="muted">Little Puddings · Grounded &amp; Curious Ltd · build 29Dec-inv-c · INVOICE TRIAL</p></div>
 <div class="ov" id="ov"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div><div id="toast" role="status"></div>
 <script>
 'use strict';
@@ -62,7 +62,15 @@ const TABS=['APR27','MAY27','JUN27','JUL27','AUG27','SEP27','OCT27','NOV27','DEC
 const OLD=['DEC26','JAN27','FEB27','MAR27'];   // so copies of this year's workbooks can be compared
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 const FULL=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const RATE={F:42,G:63,H:6.55,I:7.10,J:7.90,K:6.30,M:5,N:6.55}, LATEFEE=5, WEEKS=[13,14,11];
+const RATE={F:42,G:63,H:6.55,I:7.10,J:7.90,K:6.30,M:5,N:6.55}, LATEFEE=5;
+const WK={none:[13,14,11],std:[13,14,11],str:[19.5,16,12]};
+/* Lincolnshire council term dates (last year's kept so real invoices can be compared) */
+const TERMS=[['2026-04-21','2026-05-22'],['2026-06-01','2026-07-22'],['2026-09-03','2026-10-23'],['2026-11-02','2026-12-18'],['2027-01-05','2027-02-12'],['2027-02-22','2027-03-25'],['2027-04-14','2027-05-28'],['2027-06-07','2027-07-21'],['2027-09-06','2027-10-22'],['2027-11-01','2027-12-17'],['2028-01-05','2028-02-11'],['2028-02-21','2028-03-31']];
+const iso=(t,d)=>tm(t).y+'-'+String(tm(t).m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+const inTerm=x=>TERMS.some(r=>x>=r[0]&&x<=r[1]);
+const termIx=t=>{const m=tm(t).m;return m<3?2:m<8?0:1};
+const hm=x=>{const[a,b]=String(x||'').split(':').map(Number);return a+(b||0)/60};
+const len=(a,b)=>Math.ceil((hm(b)-hm(a))*2-.001)/2;   // up to the next half hour
 const tm=t=>({m:MON.indexOf(t.slice(0,3)),y:2000+ +t.slice(3)});
 const tname=t=>FULL[tm(t).m]+' '+tm(t).y;
 const daysIn=t=>new Date(tm(t).y,tm(t).m+1,0).getDate();
@@ -87,7 +95,8 @@ let mode='practice', S=null, view='check', tab='APR27', cache={}, busy=false;
 const KEY=m=>'lp_invtrial_'+m+'_v1';
 function save(){try{localStorage.setItem(KEY(mode),JSON.stringify(S))}catch(e){toast('This browser could not save the trial. Check it is not in private mode.')}}
 function load(m){mode=m;cache={};try{S=JSON.parse(localStorage.getItem(KEY(m)))}catch(e){S=null}
-  if(!S)S=m==='practice'?practiceStart():{fams:[],status:{},pays:[],note:''};
+  if(S&&(S.v!==3)&&m==='practice')S=null;
+  if(!S)S=m==='practice'?practiceStart():{fams:[],status:{},pays:[],extra:[],note:''};S.v=3;S.extra=S.extra||[];S.closed=S.closed||[];
   try{localStorage.setItem('lp_invtrial_mode',m)}catch(e){}}
 const st=(id,t=tab)=>(S.status[t]||{})[id]||{};
 function setSt(id,t,o){(S.status[t]=S.status[t]||{})[id]=o;save()}
@@ -95,18 +104,26 @@ function setSt(id,t,o){(S.status[t]=S.status[t]||{})[id]=o;save()}
 /* ═══ Pretend families ═══ */
 function days(t,wd,upto,fill){const o={};for(let d=1;d<=Math.min(upto,daysIn(t));d++){const w=new Date(tm(t).y,tm(t).m,d).getDay();if(wd.includes(w)&&!(t==='MAY27'&&(d===3||d===31)))Object.entries(fill(d,w)).forEach(([c,v])=>o[c+(d+8)]=v)}return o}
 function pretend(){
+  const u=(ds,s,e,f)=>Object.fromEntries(ds.map(d=>[d,{s,e,f}])),sc=(ds,b,a)=>Object.fromEntries(ds.map(d=>[d,{b,a}]));
   const F=[
-   {id:'a',name:'Child A',email:'parent.a@example.com',hrs:{1:'08.00-17.00',2:'08.00-17.00',3:'08.00-17.00'},f:()=>({D:'07:58 - 16:55',G:1}),w:[1,2,3]},
-   {id:'b',name:'Child B',email:'parent.b@example.com',eye:15,hrs:{1:'08.30-16.30',3:'08.30-16.30',4:'08.30-16.30'},f:d=>d===15?{D:'08:31 - 16:47',L:5,J:3,M:2,O:'17 min late · £10'}:{D:'08:29 - 16:28',L:5,J:3},w:[1,3,4]},
-   {id:'c1',name:'Child C (Parent 1)',email:'parent1.c@example.com',hrs:{3:'15.25-17.00'},f:()=>({D:'15:25 - 16:58',K:1.5}),w:[3]},
-   {id:'c2',name:'Child C (Parent 2)',email:'parent2.c@example.com',hrs:{1:'07.45-08.55',5:'07.45-08.55'},f:()=>({D:'07:44 - 08:55',K:2}),w:[1,5]},
-   {id:'d',name:'Child D',email:'parent.d@example.com',bf:24,hrs:{1:'07.30-Sch-17.00',2:'07.30-Sch-17.00'},f:()=>({D:'07:33 - Sch - 16:57',K:3}),w:[1,2]},
-   {id:'e',name:'Child E',email:'',hrs:{2:'08.00-13.00',4:'08.00-13.00'},f:d=>d===8?{}:d===20?{D:'08:02 - 12:58'}:{D:'08:01 - 12:57',F:1},w:[2,4]},
-   {id:'g',name:'Child G',email:'parent.g@example.com',eye:15,hrs:{2:'08.30-16.00',5:'08.30-16.00'},f:()=>({D:'08:30 - 15:58',L:7.5}),w:[2,5]}];
-  return F.map(x=>({fam:{id:x.id,name:x.name,email:x.email,pretend:true},setup:{name:x.name,bf:x.bf||0,eye:x.eye||'',hrs:x.hrs},cells:{APR27:days('APR27',x.w,23,x.f),MAY27:days('MAY27',x.w,25,d=>x.id==='e'?{D:'08:01 - 12:57',F:1}:x.f(d+100))}}));
-}
+   {id:'a',name:'Child A',email:'parent.a@example.com',plan:{kind:'u5',band:'I',model:'none',ay:true,wk:WK.none,days:u([1,2,3],'08:00','17:00',0)},f:()=>({D:'07:58 - 16:55',G:1}),w:[1,2,3]},
+   {id:'b',name:'Child B',email:'parent.b@example.com',plan:{kind:'u5',band:'J',model:'str',ay:true,wk:WK.str,days:u([1,3,4],'08:30','16:30',5)},f:d=>d===15?{D:'08:31 - 16:47',L:5,J:3,M:2,O:'17 min late · £10'}:d===22?{D:'08:29 - 16:32',L:5,J:3,M:1,O:'2 min late · £5'}:{D:'08:29 - 16:28',L:5,J:3},w:[1,3,4]},
+   {id:'c1',name:'Child C (Parent 1)',email:'parent1.c@example.com',plan:{kind:'sch',days:sc([3],0,1)},f:()=>({D:'15:25 - 16:58',K:1.5}),w:[3],term:1},
+   {id:'c2',name:'Child C (Parent 2)',email:'parent2.c@example.com',plan:{kind:'sch',days:sc([1,5],1,0)},f:()=>({D:'07:44 - 08:55',K:1.5}),w:[1,5],term:1},
+   {id:'d',name:'Child D',email:'parent.d@example.com',bf:24,plan:{kind:'sch',days:sc([1,2],1,1)},f:()=>({D:'07:33 - Sch - 16:57',K:3}),w:[1,2],term:1},
+   {id:'e',name:'Child E',email:'',plan:{kind:'u5',band:'I',model:'none',ay:true,wk:WK.none,days:u([2,4],'08:00','13:00',0)},f:d=>d===8?{}:d===20?{D:'08:02 - 12:58'}:{D:'08:01 - 12:57',F:1},w:[2,4]},
+   {id:'g',name:'Child G',email:'parent.g@example.com',plan:{kind:'u5',band:'J',model:'std',ay:false,wk:WK.std,days:u([2,5],'08:30','16:00',7.5)},f:()=>({D:'08:30 - 15:58',L:7.5}),w:[2,5],term:1}];
+  const only=(o,t,k)=>{Object.keys(o).forEach(a=>{const d=+a.slice(1)-8;if(k&&!inTerm(iso(t,d)))delete o[a]});return o};
+  return F.map(x=>{const may=only(days('MAY27',x.w,25,d=>({D:x.f(d+100).D})),'MAY27',x.term);if(x.id==='g')may.D20='08:33 - 15:55';if(x.id==='a')[17,18,19].forEach(d=>may['D'+(d+8)]='Holiday');if(x.id==='b')may.D27='Holiday';
+    return{fam:{id:x.id,name:x.name,email:x.email,plan:x.plan,pretend:true},extra:x.id==='g'?[{date:'2027-05-12',s:'08:30',e:'16:00'}]:[],setup:setupOf(x.name,x.bf||0,x.plan),cells:{APR27:only(days('APR27',x.w,23,x.f),'APR27',x.term),MAY27:may}}})}
+const dot=x=>x.replace(':','.');
+const planText=(p,n)=>{const d=p&&p.days[n];if(!d)return'';return p.kind==='sch'?(d.b&&d.a?'07.30-Sch-17.00':d.b?'07.30-08.55':'15.25-17.00'):dot(d.s)+'-'+dot(d.e)};
+const holDays=p=>p&&p.kind==='u5'&&p.ay?Object.keys(p.days).length*2:'';   // 10 half fee days a year, pro rata
+const weekFund=p=>p&&p.kind==='u5'&&p.model!=='none'?r2(Object.values(p.days).reduce((a,d)=>a+num(d.f),0)):'';
+const setupOf=(name,bf,p)=>({name,bf,hol:holDays(p),eye:weekFund(p),wk:p&&p.wk||WK.none,hrs:Object.fromEntries([1,2,3,4,5].map(n=>[n,planText(p,n)]))});
 function practiceStart(){const p=pretend(),b={},s={};p.forEach((x,i)=>{b[x.fam.id]={setup:x.setup,cells:x.cells};s['B'+(6+i)]=x.fam.name;s['C'+(6+i)]=x.setup.bf});
-  return{fams:p.map(x=>x.fam),status:{},pays:[],note:'',books:b,sum:s}}
+  return{fams:p.map(x=>x.fam),status:{},pays:[],extra:extraOf(p),note:'',books:b,sum:s}}
+const extraOf=p=>p.flatMap(x=>x.extra.map((e,i)=>({id:'x'+x.fam.id+i,fam:x.fam.id,...e})));
 
 /* ═══ Practice workbook: the same sums as the Excel template ═══ */
 function calc(book,t){
@@ -116,7 +133,7 @@ function calc(book,t){
   for(let d=1;d<=daysIn(t);d++){put('A'+(d+8),d);put('B'+(d+8),['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(tm(t).y,tm(t).m,d).getDay()])}
   if(t==='MAY27'){put('G11','EARLY MAY BANK HOLIDAY');put('G39','SPRING BANK HOLIDAY')}
   Object.entries(c).forEach(([a,v])=>put(a,v));
-  let tot=0;for(const k of 'FGHIJKLMN'){let q=0;for(let r=9;r<40;r++){const v=g[r-1][colN(k)-1];if(typeof v==='number')q+=v}put(k+'40',q);if(RATE[k]){put(k+'42',r2(q*RATE[k]));tot+=q*RATE[k]}}
+  let tot=0;for(const k of 'FGHIJKLMN'){let q=0;for(let r=9;r<40;r++){const v=g[r-1][colN(k)-1];if(typeof v==='number')q+=v}put(k+'40',q);if(RATE[k]){put(k+'42',r2(q*RATE[k]));tot+=r2(q*RATE[k])}}
   put('D42','Total');tot=r2(tot);
   ['Half Day £42.00','Full Day £63.00','wrap around <2s £6.55/hr  |  2yr £7.10/hr  |  3&4yr £7.90/hr','school wrap around £6.30/hr','early drop off/late collection £5.00 per 15min','AD HOC holiday care £6.55/hr'].forEach((x,n)=>put('A'+(44+n),x));
   put('L46','TOTAL');put('M46',tot);
@@ -124,13 +141,15 @@ function calc(book,t){
   put('L49','Late payment fee @ £5 per day');put('O49','days');const late=LATEFEE*num(c.N49);put('M49',late);
   let paid=0;for(let r=60;r<65;r++)paid+=num(c['H'+r]);put('G60','Payments received');put('H65',paid);
   put('L52','TOTAL DUE');put('M52',r2(tot+prev+late-paid));
-  const ti=[3,4,5,6].includes(tm(t).m)?0:[8,9,10,11].includes(tm(t).m)?1:tm(t).m<3?2:-1;
-  if(ti>=0){const ms=[[3,4,5,6],[8,9,10,11],[0,1,2]][ti];put('A52','EYE');put('A53',['SUMMER','AUTUMN','SPRING'][ti]+' TERM = '+WEEKS[ti]+' weeks');put('D53',s.eye);put('E53','hrs/week');let e=0;
-    ms.forEach((m,n)=>{put('A'+(54+n),FULL[m]);if(n<=ms.indexOf(tm(t).m)){let q=0;Object.entries(book.cells[TABS[i-(ms.indexOf(tm(t).m)-n)]]||{}).forEach(([a,v])=>{if(/^L\d+$/.test(a)&&+a.slice(1)<40)q+=num(v)});put('B'+(54+n),q);e+=q}});
-    put('A58','TOTAL');put('B58',e);put('D58',WEEKS[ti]*num(s.eye));put('E58','total hrs for term')}
+  const W=s.wk||WK.none,ti=termIx(t),fh=n=>{let q=0;Object.entries(book.cells[TABS[n]]||{}).forEach(([a,v])=>{if(/^L\d+$/.test(a)&&+a.slice(1)<40)q+=num(v)});return q};
+  put('A52','EYE');put('A53',['SUMMER','AUTUMN','SPRING'][ti]+' TERM = '+W[ti]+' weeks');put('D53',s.eye);put('E53','hrs/week');let e=0;
+  if(t==='AUG27'){const q=fh(0)+fh(1)+fh(2)+fh(3);put('A54','April to July');put('B54',q);put('A55','August');put('B55',fh(4));e=q+fh(4)}
+  else{const ms=[[3,4,5,6],[8,9,10,11],[0,1,2]][ti];ms.forEach((m,n)=>{put('A'+(54+n),FULL[m]);if(n<=ms.indexOf(tm(t).m)){const q=fh(i-(ms.indexOf(tm(t).m)-n));put('B'+(54+n),q);e+=q}})}
+  put('A58','TOTAL');put('B58',e);put('D58',W[ti]*num(s.eye));put('E58','total hrs for term');
   put('A60','CONTRACTED HOURS');['Mon','Tue','Wed','Thur','Fri'].forEach((d,n)=>{put('A'+(61+n),d);put('B'+(61+n),(s.hrs||{})[n+1]||'')});
   if(i<11){put('M60','Estimate for '+FULL[tm(TABS[i+1]).m]);let e=0;Object.entries(book.cells[TABS[i+1]]||{}).forEach(([a,v])=>{if(+a.slice(1)<40&&RATE[a[0]])e+=num(v)*RATE[a[0]]});put('N60',r2(e))}
-  put('L64','Holidays at half fee');put('O64','per annum');put('L65','used');put('L66','remaining');
+  let us=0;for(let n=0;n<=i;n++)Object.entries(book.cells[TABS[n]]||{}).forEach(([a,v])=>{if(/^[FG]\d+$/.test(a)&&+a.slice(1)<40&&v===.5)us++});
+  put('L64','Holidays at half fee');put('N64',s.hol||'');put('O64','per annum');put('L65','used');put('M65',us);put('L66','remaining');put('M66',num(s.hol)-us);
   put('A67','TO BE PAID TO:');put('A69','GROUNDED & CURIOUS LTD');put('A70','t/a Little Puddings');put('G69','a/c no');put('H69','(from your workbook)');put('G70','sort code');put('H70','(from your workbook)');
   return g}
 
@@ -157,6 +176,8 @@ const store={
  async read(f,t){if(mode==='practice')return S.books[f.id]&&TABS.includes(t)?calc(S.books[f.id],t):null;
    try{return(await(await graph(rng(fileOf(f),t,'A1:P71')+'?$select=values')).json()).values}catch(e){if(e.status===404)return null;throw e}},
  async write(f,t,a,v){if(mode==='practice'){const c=S.books[f.id].cells;(c[t]=c[t]||{})[a]=v;save();return}await patch(fileOf(f),t,a,[[v]])},
+ async fill(f,t,o){if(mode==='practice'){const c=S.books[f.id].cells;c[t]=c[t]||{};for(const[d,x]of Object.entries(o))for(const[k,v]of Object.entries(x))c[t][k+(+d+8)]=v;save();return}
+   const g=Array.from({length:31},()=>Array(9).fill(null));for(const[d,x]of Object.entries(o))for(const[k,v]of Object.entries(x))g[d-1][colN(k)-6]=v;await patch(fileOf(f),t,'F9:N39',g)},
  async sum(){if(mode==='practice'){const g=Array.from({length:49},()=>Array(53).fill(''));Object.entries(S.sum).forEach(([a,v])=>{const m=a.match(/([A-Z]+)(\d+)/);g[m[2]-1][colN(m[1])-1]=v});return g}
    const v=(await(await graph(rng(SUMMARY,'Sheet1','A1:BA49')+'?$select=values')).json()).values;if(v[3][5]!=='Invoice'||v[3][1]!=='Child')throw Error('The summary layout is not the 2027-2028 one.');return v},
  async sumWrite(a,v,isDate){if(mode==='practice'){S.sum[a]=v;save();return}await patch(SUMMARY,'Sheet1',a,[[v]],isDate?[['dd/mm/yy']]:null)},
@@ -192,21 +213,60 @@ function parse(g){
   p.bad=!d||!t||g.some(r=>r.some(v=>typeof v==='string'&&/^#(REF|VALUE|NAME|DIV|N\/A|NUM|NULL)/.test(v)))||typeof p.dueRaw!=='number';
   return p}
 function cutoff(t){const n=new Date(),x=tm(t),k=n.getFullYear()*12+n.getMonth(),j=x.y*12+x.m;return j>k?25:j===k?n.getDate()-1:31}
+const fundOf=p=>{const r=p.eye&&p.eye.rows.find(x=>x[0]==='TOTAL');return r?[r2(num(r[1])),r2(num(r[2]))]:[0,0]};
 function flags(f,p,t){const a=[],stop=x=>a.push(['stop',x]),look=x=>a.push(['look',x]),list=x=>x.length>6?x.slice(0,6).join(', ')+' and more':x.join(', ');
   if(p.bad)stop('The workbook has a formula error or a total is missing. Open it in Excel before sending.');
   if(!p.name||p.name==='NAME')stop('The child\'s name has not been filled in on the workbook.');
   const m=mails(f);if(!m.length)stop('No email address. Add one in Families.');else if(!m.every(mailOK))stop('The email address does not look right. Check it in Families.');
   const nohrs=p.days.filter(d=>/\d\d:\d\d/.test(d.att)&&!d.cells.some((v,i)=>num(v)&&!/early drop/i.test(p.cols[i].h))).map(d=>d.d);
   if(nohrs.length)look('Attended, but no hours or session entered: '+list(nohrs)+' '+tname(t).split(' ')[0]);
+  const i0=elCol(p),off=p.days.filter(d=>/£/.test(d.note)&&i0>=0&&!num(d.cells[i0])).map(d=>d.d);
+  if(off.length)look('Early or late, not charged: '+list(off)+' '+tname(t).split(' ')[0]);
+  const fo=fundOf(p);if(fo[1]&&fo[0]>fo[1])look('Funded hours are '+r2(fo[0]-fo[1])+' over the total for the term.');
+  if(p.hol&&p.hol[2]<0)look('More half fee holiday days used than the '+p.hol[0]+' allowed.');
   const cut=cutoff(t),wd=['Monday','Tuesday','Wednesday','Thursday','Friday'];
-  const blank=p.days.filter(d=>{const i=wd.indexOf(d.w);return d.d<=cut&&i>=0&&p.contract[i]&&p.contract[i][1]&&!d.att&&!d.cells.some(v=>v!=='')}).map(d=>d.d);
+  const blank=p.days.filter(d=>{const i=wd.indexOf(d.w);const x=iso(t,d.d);if(S.closed.some(c=>x>=c.s&&x<=c.e)||(f.plan&&(f.plan.kind==='sch'||f.plan.ay===false)&&!inTerm(x)))return false;return d.d<=cut&&i>=0&&p.contract[i]&&p.contract[i][1]&&!d.att&&!d.cells.some(v=>v!=='')}).map(d=>d.d);
   if(blank.length)look('Contracted day with nothing recorded: '+list(blank)+' '+tname(t).split(' ')[0]);
+  const noatt=p.days.filter(d=>d.d<=cut&&!d.att&&d.cells.some((v,i)=>num(v)&&i!==i0)).map(d=>d.d);
+  if(noatt.length)look('Hours charged, but no sign in or absence recorded: '+list(noatt)+' '+tname(t).split(' ')[0]);
   if(!p.bad){if(p.due<0)look('In credit by '+gbp(-p.due)+'.');else if(p.due===0)look('Nothing to pay this month.');
   const left=r2(p.prev-p.paid);if(left>0)look(gbp(left)+' is still owed from before and is included in this total.')}
   return a}
 
+/* ═══ Work out the hours from the weekly pattern. Never changes a day that already has something typed ═══ */
+function planned(f,p,t){
+  const P=f.plan,out={},ask=[],tot={},ix=termIx(t);let ran=0,full=[],hl=p.hol?p.hol[2]:num(holDays(P));if(!P)return null;
+  const letter=i=>colL(p.cols[i].c+1),here=FULL[tm(t).m];
+  let used=0;if(p.eye)p.eye.rows.forEach(r=>{if(r[0]!=='TOTAL'&&r[0]!==here)used+=num(r[1])});
+  p.days.forEach(d=>d.cells.forEach((v,i)=>{if(letter(i)==='L')used+=num(v)}));
+  const cap=r2((P.wk||WK.none)[ix]*num(weekFund(P)));let left=r2(cap-used);
+  for(const d of p.days){const w=['Monday','Tuesday','Wednesday','Thursday','Friday'].indexOf(d.w)+1;if(!w)continue;
+    if(d.cells.some((v,i)=>v!==''&&letter(i)!=='M'))continue;
+    const x=iso(t,d.d),term=inTerm(x),ex=S.extra.find(e=>e.fam===f.id&&e.date===x),day=P.days[w];let o=null;if(S.closed.some(c=>x>=c.s&&x<=c.e))continue;
+    if(ex){const h=len(ex.s,ex.e);if(P.kind==='sch'){const k=(hm(ex.s)<hm('08:55')?1.5:0)+(hm(ex.e)>hm('15:25')?1.5:0);o=term?{K:k}:{N:h}}else if(ex.fund&&left>0){const l=Math.min(h,left);o={L:l};if(h-l>0)o[P.band]=r2(h-l);left=r2(left-l)}else o={[h<=6?'F':'G']:1};o[P.kind==='sch'?'F':'H']='extra day'}
+    else if(day){
+      if(P.kind==='sch'){if(term)o={K:1.5*((day.b?1:0)+(day.a?1:0))}}
+      else{const h=len(day.s,day.e),fund=P.model==='str'||(P.model==='std'&&term),F=num(day.f);
+        const away=P.ay&&/^holiday/i.test(d.att);   // half fee is only for all year round children
+        if(fund&&F&&left>0){const l=Math.min(F,left);if(away&&h-l>0){ask.push(d.d);continue}o={L:l};if(h-l>0)o[P.band]=r2(h-l);left=r2(left-l)}
+        else if(P.ay||term){const k=h<=6?'F':'G';if(fund&&F&&!ran)ran=d.d;o={[k]:1};if(away){if(hl>0){o[k]=.5;o.H='half fee holiday';hl--}else{full.push(d.d);o.H='holiday'}}}}}
+    if(o){out[d.d]=o;Object.entries(o).forEach(([k,v])=>{if(typeof v==='number')tot[k]=r2((tot[k]||0)+v)})}}
+  return{out,ask,tot,left,cap,ran,full,n:Object.keys(out).length}}
+const TOTN={F:'half days',G:'full days',H:'wrap around hours',I:'wrap around hours',J:'wrap around hours',K:'school hours',L:'funded hours',N:'ad hoc holiday hours'};
+let plan_={};
+async function askFill(){const o=await readAll(),rows=[];plan_={};for(const f of S.fams){const x=o[f.id];if(!x||!x.p||['sent','carried'].includes(st(f.id).s))continue;const r=planned(f,x.p,tab);
+    if(!r){rows.push([f.name,'No weekly hours set yet. Add them in Families.']);continue}
+    if(r.n)plan_[f.id]=r;rows.push([f.name,(r.n?r.n+' day'+(r.n===1?'':'s')+': '+Object.entries(r.tot).map(([k,v])=>v+' '+(v===1?TOTN[k].replace(/s$/,''):TOTN[k])).join(', '):'Nothing to add')+(r.ask.length?'. On holiday on a day with funded and wrap around hours, so please decide: '+r.ask.join(', '):'')+(r.full.length?'. Half fee days are used up, so full fee on '+r.full.join(', '):'')+(r.ran?'. <<Funded hours run out, so the full fee starts on '+r.ran+' '+FULL[tm(tab).m]+'>>':'')+(r.cap?'. Funded hours left this term: '+Math.max(0,r.left)+' of '+r.cap:'')])}
+  const n=Object.keys(plan_).length;modal(`<h2>Fill in the hours for ${tname(tab)}</h2><p>From each child's weekly hours and extra days. Anything already typed in the workbook stays as it is.</p><div class="scroll"><table>${rows.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1]).replace('&lt;&lt;','<b>').replace('&gt;&gt;','</b>')}</td></tr>`).join('')}</table></div><div class="acts"><button class="b main" ${n?'':'disabled'} onclick="doFill()">Fill in ${n||''}</button><button class="b quiet" onclick="close_()">Cancel</button></div>`,1)}
+async function doFill(){if(busy)return;close_();busy=true;const bad=[],t=tab;let n=0;for(const[id]of Object.entries(plan_)){const f=fam(id);loading('Filling in '+esc(f.name)+'…');try{const p=parse(await store.read(f,t)),r=planned(f,p,t);if(r.n)await store.fill(f,t,r.out);n++}catch(e){bad.push(f.name+': '+e.message)}}busy=false;cache={};await render();if(bad.length)modal('<h2>Some were not filled in</h2>'+bad.map(x=>'<div class="flag stop">'+esc(x)+'</div>').join('')+'<button class="b main" onclick="close_()">Close</button>');else toast('Hours filled in for '+n)}
+/* early and late charges she lets go */
+const elCol=p=>p.cols.findIndex(x=>/early drop/i.test(x.h));
+function lates(id){const p=P(id),i=elCol(p),L=p.days.filter(d=>num(d.cells[i])||/£/.test(d.note));modal(`<h2>Early and late charges</h2><p class="muted">Remove any you do not want to charge for. The invoice then says "no charge" next to the time.</p><p>${esc(fam(id).name)}, ${tname(tab)}</p>${L.length?`<div class="scroll"><table>${L.map(d=>{const q=num(d.cells[i]);return`<tr><td>${d.d} ${d.w.slice(0,3)}</td><td>${esc((d.note||'Early or late').split(' · ')[0])}</td><td class="n">${q?gbp(q*5):'Not charged'}</td><td class="n">${q?`<button class="b" onclick="letOff('${id}',${d.d},0)">Remove charge</button>`:`<button class="b quiet" onclick="letOff('${id}',${d.d},${(parseFloat((d.note.match(/£(\d+)/)||[])[1])||5)/5})">Put back</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="muted">None this month.</p>'}<div class="acts"><button class="b main" onclick="close_()">Done</button></div>`)}
+async function letOff(id,d,q){try{const p=P(id),f=fam(id);await store.write(f,tab,colL(p.cols[elCol(p)].c+1)+(d+8),q||'');cache[tab][id]={p:parse(await store.read(f,tab))};await vCheck();lates(id)}catch(e){toast(e.message)}}
+
 /* ═══ The PDF parents receive ═══ */
 let logoData=null;function getLogo(){if(logoData)return logoData;const i=$('logo');if(!i.complete||!i.naturalWidth)return null;try{const c=document.createElement('canvas');c.width=525;c.height=375;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,525,375);x.drawImage(i,0,0,525,375);logoData=c.toDataURL('image/jpeg',.88)}catch(e){}return logoData}
+function noteOf(p,d){const a=[],x=d.cells.find(v=>typeof v==='string'&&v);if(x&&d.att)a.push(x);if(d.note)a.push(/£/.test(d.note)&&!num(d.cells[elCol(p)])?d.note.split(' · ')[0]+', no charge':d.note);return a.join(', ')}
 function makePdf(p,t){
   if(!window.jspdf)throw Error('The PDF part is still loading. Try again in a moment.');
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),G=[26,122,74],K=[46,42,39],Y=[107,100,96],W=210,L=13,R=197;
@@ -219,8 +279,8 @@ function makePdf(p,t){
   const q=v=>typeof v==='number'&&v?String(r2(v)):'';
   doc.autoTable({startY:41,margin:{left:L,right:W-R},theme:'plain',styles:{font:'helvetica',fontSize:7.4,cellPadding:{top:.62,bottom:.62,left:1.2,right:1.2},textColor:K,overflow:'linebreak'},
     headStyles:{fillColor:G,textColor:255,fontStyle:'bold',fontSize:6.8,valign:'middle',halign:'center',cellPadding:1.3},
-    head:[['Date','Attendance',...hd,'Early / late details']],
-    body:p.days.map(d=>[d.d+' '+d.w.slice(0,3),d.att||(d.cells.find(v=>typeof v==='string'&&v)||''),...d.cells.map(q),d.note]).concat([['','Total hours or days',...p.cols.map(x=>q(x.q)||'0'),''],['','Total cost',...p.cols.map(x=>typeof x.v==='number'?gbp(x.v):''),'']]),
+    head:[['Date','Attendance',...hd,'Notes']],
+    body:p.days.map(d=>[d.d+' '+d.w.slice(0,3),d.att||(d.cells.find(v=>typeof v==='string'&&v)||''),...d.cells.map(q),noteOf(p,d)]).concat([['','Total hours or days',...p.cols.map(x=>q(x.q)||'0'),''],['','Total cost',...p.cols.map(x=>typeof x.v==='number'?gbp(x.v):''),'']]),
     columnStyles:Object.assign({0:{cellWidth:14},1:{cellWidth:35},[p.cols.length+2]:{cellWidth:29,textColor:[161,58,42]}},Object.fromEntries(p.cols.map((_,i)=>[i+2,{halign:'center'}]))),
     didParseCell:h=>{if(h.section!=='body')return;const d=p.days[h.row.index];if(!d){h.cell.styles.fontStyle='bold';h.cell.styles.fillColor=[232,241,236];h.cell.styles.fontSize=7;h.cell.styles.textColor=K;return}
       if(/^S/.test(d.w))h.cell.styles.fillColor=[228,228,228];else if(d.cells.some(v=>typeof v==='string'&&v))h.cell.styles.fillColor=[251,243,220]}});
@@ -232,7 +292,7 @@ function makePdf(p,t){
   doc.setDrawColor(...G);doc.setLineWidth(.4);doc.line(bx+5,z-1.5,R-5,z-1.5);z+=4.5;line(p.due<0?'In credit':'Total due',gbp(Math.abs(p.due)),{b:1,z:13,c:G});
   tx(p.due>0?'Please pay by '+dueDate(t):'Nothing to pay this month',bx+5,z-.4,{z:8.2});
   y=Math.max(y,z)+7;const y2=y;
-  if(p.eye){tx('Funded hours (EYE)',L,y,{b:1,z:9.5,c:G});y+=4.3;tx(p.eye.title.toLowerCase().replace(/^./,c=>c.toUpperCase())+(p.eye.hrs!==''?', '+p.eye.hrs+' hours a week':''),L,y,{z:7.8,c:Y});
+  if(p.eye&&(num(p.eye.hrs)||p.eye.rows.some(r=>num(r[1])))){tx('Funded hours (EYE)',L,y,{b:1,z:9.5,c:G});y+=4.3;tx(p.eye.title.toLowerCase().replace(/^./,c=>c.toUpperCase())+(p.eye.hrs!==''?', '+p.eye.hrs+' hours a week':''),L,y,{z:7.8,c:Y});
     p.eye.rows.forEach(r=>{if(r[1]===''&&r[0]!=='TOTAL')return;y+=4.1;const T=r[0]==='TOTAL';tx(T?'Used this term':r[0],L,y,{z:8,b:T});tx(r2(num(r[1]))+(T&&num(r[2])?' of '+r[2]+' hours':' hours'),L+50,y,{z:8,b:T,r:1})})}
   let y3=y2;tx('Contracted hours',75,y3,{b:1,z:9.5,c:G});const has=p.contract.filter(c=>c[1]);(has.length?has:[['','See your contract']]).forEach(c=>{y3+=4.1;tx(c[0],75,y3,{z:8});tx(c[1],84,y3,{z:8})});
   if(p.hol){y3+=5.2;tx('Half fee holidays: '+p.hol[1]+' used, '+p.hol[2]+' left of '+p.hol[0],75,y3,{z:8})}
@@ -291,11 +351,11 @@ async function vCheck(force){
     const pill=k==='sent'?`<span class="pill sent">Sent ${esc(s.at)}</span>`:k==='checked'?'<span class="pill checked">✓ Checked</span>':k==='held'?'<span class="pill held">On hold</span>':k==='carried'?'<span class="pill">Added to next month</span>':'';
     const B=(t,fn,c='')=>`<button class="b ${c}" onclick="${fn}('${f.id}')">${t}</button>`;
     cards.push(`<div class="card fam ${k||(stop?'stop':'')}"><div class="famtop"><h3>${esc(f.name)}</h3>${pill}<span class="due">${gbp(k==='sent'?s.due:p.due)}</span></div>
-     <div class="nums">This month ${gbp(p.charges)} · from before ${gbp(p.prev)} · paid ${gbp(p.paid)}</div>${k==='held'&&s.note?`<p><b>Why:</b> ${esc(s.note)}</p>`:''}
+     <div class="nums">This month ${gbp(p.charges)} · from before ${gbp(p.prev)} · paid ${gbp(p.paid)}${fundOf(p)[1]?' · funded hours '+fundOf(p)[0]+' of '+fundOf(p)[1]+' this term':''}</div>${k==='held'&&s.note?`<p><b>Why:</b> ${esc(s.note)}</p>`:''}
      ${fl.map(a=>`<div class="flag ${a[0]}">${esc(a[1])}</div>`).join('')}
-     <div class="acts">${B('View invoice','preview')}${k===''?`<button class="b main" ${stop?'disabled':''} onclick="tick('${f.id}')">Tick as checked</button>`+B('Hold','hold','quiet')+B('Add to next month','carry','quiet'):''}${k==='checked'?B('Untick','clear_','quiet'):''}${k==='held'||k==='carried'?B('Put back on the list','clear_','quiet'):''}${k==='sent'?(s.todo?B('Finish the summary','redo','main'):'')+B('Send again','again','quiet'):''}</div></div>`)}
-  $('main').innerHTML=`<div class="card"><h2>Check and send</h2><p>View each invoice, tick it when you are happy, then send them all together.</p>
-   <div class="bar"><div style="min-width:220px"><label for="mth">Month</label><select id="mth" onchange="tab=this.value;render()">${monthPick()}</select></div><button class="b" onclick="vCheck(true)">Refresh figures</button><button class="b main" ${chk?'':'disabled'} onclick="askSend()">Send ${chk||''} checked</button></div>
+     <div class="acts">${B('View invoice','preview')}${k!=='sent'&&p.days.some(d=>/£/.test(d.note)||num(d.cells[elCol(p)]))?B('Early and late','lates'):''}${k===''?`<button class="b main" ${stop?'disabled':''} onclick="tick('${f.id}')">Tick as checked</button>`+B('Hold','hold','quiet')+B('Add to next month','carry','quiet'):''}${k==='checked'?B('Untick','clear_','quiet'):''}${k==='held'||k==='carried'?B('Put back on the list','clear_','quiet'):''}${k==='sent'?(s.todo?B('Finish the summary','redo','main'):'')+B('Send again','again','quiet'):''}</div></div>`)}
+  $('main').innerHTML=`<div class="card"><h2>Check and send</h2><p>Fill in the hours, view each invoice, tick it when you are happy, then send them all together.</p>
+   <div class="bar"><div style="min-width:220px"><label for="mth">Month</label><select id="mth" onchange="tab=this.value;render()">${monthPick()}</select></div><button class="b" onclick="askFill()">Fill in the hours</button><button class="b" onclick="vCheck(true)">Refresh figures</button><button class="b main" ${chk?'':'disabled'} onclick="askSend()">Send ${chk||''} checked</button></div>
    <div class="tiles"><div class="tile"><b>${ready}</b>to check</div><div class="tile"><b>${chk}</b>checked</div><div class="tile"><b>${sent}</b>sent</div><div class="tile"><b>${gbp(tot)}</b>total due</div></div></div>${cards.join('')}${none.length?'<p class="muted">No '+tab+' tab: '+esc(none.join(', '))+'</p>':''}
    <div class="card"><h3>Message for every email this month</h3><p class="muted">Optional, for example closure dates. It goes under the amount due.</p><textarea rows="3" aria-label="Message for every email" onchange="S.note=this.value.trim();save()">${esc(S.note)}</textarea></div>`}
 const fam=id=>S.fams.find(f=>f.id===id), P=id=>cache[tab][id].p;
@@ -311,36 +371,38 @@ let url=null;function preview(id){try{const f=fam(id),p=P(id),d=makePdf(p,tab);i
 function askSend(){const L=S.fams.filter(f=>st(f.id).s==='checked');modal(`<h2>Send ${L.length} invoice${L.length===1?'':'s'}?</h2><p>${mode==='practice'?'This is practice. They will be marked as sent and added to the practice summary, but <b>no email goes out</b>.':'Every email goes to <b>'+esc(acct?acct.username:'')+'</b>, not to parents.'}</p><div class="scroll"><table>${L.map(f=>`<tr><td>${esc(f.name)}</td><td class="n">${gbp(st(f.id).due)}</td></tr>`).join('')}</table></div><div class="acts"><button class="b main" onclick="sendAll()">Send</button><button class="b quiet" onclick="close_()">Not yet</button></div>`)}
 
 /* ═══ Payments ═══ */
-const nextTab=id=>TABS.find(t=>!['sent','carried'].includes(st(id,t).s))||'MAR28';
 function split(row,amt){const o=[];let left=r2(amt),last=0;for(let i=0;i<12;i++){const c=5+4*i,inv=num(row[c])+(i===0?num(row[2]):0),pd=num(row[c+1]);if(row[c]!=='')last=i;const owe=r2(inv-pd);if(owe>0&&left>0){const x=Math.min(owe,left);o.push([i,x]);left=r2(left-x)}}
   if(left>0){const e=o.find(x=>x[0]===last);if(e)e[1]=r2(e[1]+left);else o.push([last,left])}return o}
 async function vPay(){
   if(!S.fams.length)return vCheck();const recent=S.pays.slice(-10).reverse();
-  $('main').innerHTML=`<div class="card"><h2>Add a payment</h2><p>Type it once. It goes on the child's next invoice and into your summary.</p><div class="grid"><div><label for="pf">Family</label><select id="pf" onchange="payTab()">${S.fams.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div><div><label for="pa">Amount (£)</label><input id="pa" inputmode="decimal" autocomplete="off"></div><div><label for="pd">Date paid</label><input id="pd" type="date" value="${today()}"></div><div><label for="pt">Shows on invoice</label><select id="pt">${TABS.map(t=>`<option value="${t}">${tname(t)}</option>`).join('')}</select></div></div><div class="acts"><button class="b main" id="pb" onclick="askPay()">Add payment</button></div></div>
-  <div class="card"><h2>Recent payments</h2>${recent.length?'<div class="scroll"><table><tr><th>Date</th><th>Family</th><th class="n">Amount</th><th>Shows on</th><th></th></tr>'+recent.map(x=>`<tr><td>${uk(x.date)}</td><td>${esc(x.name)}</td><td class="n">${gbp(x.amt)}</td><td>${tname(x.tab)}</td><td>${x.off?'Removed':`<button class="b quiet" onclick="askUndo('${x.id}')">Remove</button>`}</td></tr>`).join('')+'</table></div>':'<p class="muted">None yet.</p>'}</div>`;payTab()}
-function payTab(){$('pt').value=nextTab($('pf').value)}
-async function askPay(){const f=fam($('pf').value),raw=$('pa').value.replace(/[£,\s]/g,''),amt=r2(raw),date=$('pd').value,t=$('pt').value;
+  $('main').innerHTML=`<div class="card"><h2>Add a payment</h2><p>Type it once. It goes on the month it is for, in the child's workbook and in your summary. The oldest unpaid month is paid first.</p><div class="grid"><div><label for="pf">Family</label><select id="pf">${S.fams.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div><div><label for="pa">Amount (£)</label><input id="pa" inputmode="decimal" autocomplete="off"></div><div><label for="pd">Date paid</label><input id="pd" type="date" value="${today()}"></div></div><div class="acts"><button class="b main" id="pb" onclick="askPay()">Add payment</button></div></div>
+  <div class="card"><h2>Recent payments</h2>${recent.length?'<div class="scroll"><table><tr><th>Date</th><th>Family</th><th class="n">Amount</th><th>For</th><th></th></tr>'+recent.map(x=>`<tr><td>${uk(x.date)}</td><td>${esc(x.name)}</td><td class="n">${gbp(x.amt)}${x.late?'<br><span class="muted">late fee '+gbp(x.late.d*LATEFEE)+'</span>':''}</td><td>${x.sp0.map(q=>tname(TABS[q[0]])).join(', ')}</td><td>${x.off?'Removed':`<button class="b quiet" onclick="askUndo('${x.id}')">Remove</button>`}</td></tr>`).join('')+'</table></div>':'<p class="muted">None yet.</p>'}</div>`}
+async function askPay(){const f=fam($('pf').value),raw=$('pa').value.replace(/[£,\s]/g,''),amt=r2(raw),date=$('pd').value;
   if(!/^\d+(\.\d{1,2})?$/.test(raw)||!(amt>0)){toast('Type the amount, for example 189.50');return}if(!date){toast('Choose the date');return}
   $('pb').disabled=true;try{const g=await store.sum(),r=await sumRow(f,g),sp=split(r>0?g[r-1]:Array(53).fill(''),amt),dup=S.pays.some(x=>!x.off&&x.fam===f.id&&x.amt===amt&&x.date===date);
-  modal(`<h2>Add ${gbp(amt)} for ${esc(f.name)}?</h2>${dup?'<div class="flag stop">You have already added this amount for this family on this date.</div>':''}<p>Paid ${uk(date)}. It will show as received on the <b>${tname(t)}</b> invoice.</p><p>In the summary: ${sp.map(x=>gbp(x[1])+' in '+tname(TABS[x[0]])).join(', ')}.</p>${st(f.id,t).s==='sent'?'<div class="flag">That invoice has already been sent. The parent will see the difference on the next one.</div>':''}<div class="acts"><button class="b main" onclick="doPay('${f.id}',${amt},'${date}','${t}')">Add payment</button><button class="b quiet" onclick="close_()">Cancel</button></div>`)}catch(e){toast(e.message)}if($('pb'))$('pb').disabled=false}
-let paying=false;async function doPay(id,amt,date,t){if(paying)return;paying=true;close_();const f=fam(id);const done=[];
-  try{const g=await store.read(f,t);if(!g)throw Error('No '+t+' tab found.');const p=parse(g),slot=p.pays.find(x=>x.v==='');if(!slot)throw Error('All five payment lines on that invoice are full.');
-    const sg=await store.sum(),r=await sumRow(f,sg,true),sp=split(sg[r-1],amt);
-    const put=async(kind,a,v,old,isD)=>{kind==='b'?await store.write(f,t,a,v):await store.sumWrite(a,v,isD);done.push([kind,a,old])};
-    try{await put('b','H'+slot.r,amt,'');await put('b','I'+slot.r,uk(date).slice(0,5)+' paid','');for(const[i,x]of sp){const c=5+4*i;await put('s',colL(c+2)+r,r2(num(sg[r-1][c+1])+x),sg[r-1][c+1]);await put('s',colL(c+3)+r,serial(date),sg[r-1][c+2],true)}}
-    catch(e){for(const[k,a,o]of done.reverse()){try{k==='b'?await store.write(f,t,a,o):await store.sumWrite(a,o)}catch(_){throw Error('The payment was only partly saved. Check cell '+a+' in the '+(k==='b'?'workbook':'summary')+'. '+e.message)}}throw Error('Nothing was saved. '+e.message)}
-    S.pays.push({id:'p'+Date.now(),fam:id,name:f.name,amt,date,tab:t,cell:slot.r,row:r,sp});save();cache={};toast('Payment added')}catch(e){modal('<h2>Payment not added</h2><div class="flag stop">'+esc(e.message)+'</div><button class="b main" onclick="close_()">Close</button>')}
+  const lt=lateOf(f.id,sp,date);modal(`<h2>Add ${gbp(amt)} for ${esc(f.name)}?</h2>${dup?'<div class="flag stop">You have already added this amount for this family on this date.</div>':''}<p>Paid ${uk(date)}, for: ${sp.map(x=>'<b>'+tname(TABS[x[0]])+'</b> '+gbp(x[1])).join(', ')}.</p>${lt?`<div class="flag">${lt.d} day${lt.d===1?'':'s'} late. The late payment fee would be ${gbp(lt.d*LATEFEE)}. It is only added if you choose it, and it would go on the ${tname(lt.tab)} invoice.</div>`:''}<div class="acts"><button class="b main" onclick="doPay('${f.id}',${amt},'${date}')">${lt?'Add, no late fee':'Add payment'}</button>${lt?`<button class="b" onclick="doPay('${f.id}',${amt},'${date}',${lt.d},'${lt.tab}')">Add with late fee</button>`:''}<button class="b quiet" onclick="close_()">Cancel</button></div>`)}catch(e){toast(e.message)}if($('pb'))$('pb').disabled=false}
+function lateCell(g){for(let r=40;r<60;r++)for(let c=8;c<13;c++)if(/^Late payment fee/i.test(String(g[r][c])))return{a:colL(c+3)+(r+1),v:g[r][c+2]};throw Error('Could not find the late payment line.')}
+function lateOf(id,sp,date){let d=0,last=0;for(const[i]of sp){last=Math.max(last,i);const t=TABS[i];if(st(id,t).s!=='sent')continue;d=Math.max(d,Math.round((new Date(date+'T12:00')-new Date(iso(t,daysIn(t))+'T12:00'))/864e5))}
+  const tb=TABS.find((t,i)=>i>last&&!['sent','carried'].includes(st(id,t).s));return d>0&&tb?{d,tab:tb}:null}
+let paying=false;async function doPay(id,amt,date,ld,lt){if(paying)return;paying=true;close_();const f=fam(id),done=[],slots=[];
+  try{const sg=await store.sum(),r=await sumRow(f,sg,true),sp=split(sg[r-1],amt);
+    for(const[i,x]of sp){const g=await store.read(f,TABS[i]);if(!g)throw Error('No '+TABS[i]+' tab found.');const q=parse(g).pays.find(y=>y.v==='');if(!q)throw Error('All five payment lines are full on '+tname(TABS[i])+'.');slots.push([TABS[i],q.r,x])}
+    let lold='';if(ld){const g=await store.read(f,lt);if(!g)throw Error('No '+lt+' tab found.');lold=lateCell(g)}
+    const put=async(t,a,v,old,isD)=>{t?await store.write(f,t,a,v):await store.sumWrite(a,v,isD);done.push([t,a,old])};
+    try{for(const[t,q,x]of slots){await put(t,'H'+q,x,'');await put(t,'I'+q,'paid '+uk(date).slice(0,5),'')}for(const[i,x]of sp){const c=5+4*i;await put('',colL(c+2)+r,r2(num(sg[r-1][c+1])+x),sg[r-1][c+1]);await put('',colL(c+3)+r,serial(date),sg[r-1][c+2],true)}if(ld)await put(lt,lold.a,num(lold.v)+ld,lold.v)}
+    catch(e){for(const[t,a,o]of done.reverse()){try{t?await store.write(f,t,a,o):await store.sumWrite(a,o)}catch(_){throw Error('The payment was only partly saved. Check cell '+a+' in the '+(t?t+' tab':'summary')+'. '+e.message)}}throw Error('Nothing was saved. '+e.message)}
+    S.pays.push({id:'p'+Date.now(),fam:id,name:f.name,amt,date,late:ld?{t:lt,d:ld}:null,slots,sp,sp0:sp.map(x=>[...x])});save();cache={};toast('Payment added')}catch(e){modal('<h2>Payment not added</h2><div class="flag stop">'+esc(e.message)+'</div><button class="b main" onclick="close_()">Close</button>')}
   paying=false;await render()}
 function askUndo(id){const x=S.pays.find(p=>p.id===id);modal(`<h2>Remove this payment?</h2><p>${gbp(x.amt)} for ${esc(x.name)}, ${uk(x.date)}. It comes off both the invoice and the summary.</p><div class="acts"><button class="b main" onclick="undo('${id}')">Remove</button><button class="b quiet" onclick="close_()">Cancel</button></div>`)}
-async function undo(id){if(paying)return;paying=true;close_();const x=S.pays.find(p=>p.id===id);try{const f=fam(x.fam);if(!f)throw Error('That family is no longer in the trial.');const g=await store.read(f,x.tab);
-   if(!x.u1){if(r2(num(g[x.cell-1][7]))!==x.amt)throw Error('The amount in the workbook has been changed since. Please correct it in Excel.');await store.write(f,x.tab,'H'+x.cell,'');await store.write(f,x.tab,'I'+x.cell,'');x.u1=true;save()}
+async function undo(id){if(paying)return;paying=true;close_();const x=S.pays.find(p=>p.id===id);try{const f=fam(x.fam);if(!f)throw Error('That family is no longer in the trial.');while(x.slots.length){const[t,q,v]=x.slots[0],g=await store.read(f,t);if(r2(num(g[q-1][7]))!==r2(v))throw Error('The amount in the workbook has been changed since. Please correct it in Excel.');await store.write(f,t,'H'+q,'');await store.write(f,t,'I'+q,'');x.slots.shift();save()}
+   if(x.late){const q=lateCell(await store.read(f,x.late.t));await store.write(f,x.late.t,q.a,Math.max(0,num(q.v)-x.late.d)||'');x.late=null;save()}
    const sg=await store.sum(),r=await sumRow(f,sg);if(r<0)throw Error('This family is not in the summary.');while(x.sp.length){const[i,a]=x.sp[0],c=5+4*i,left=r2(num(sg[r-1][c+1])-a);await store.sumWrite(colL(c+2)+r,left||'');if(!left)await store.sumWrite(colL(c+3)+r,'');x.sp.shift();save()}
    x.off=true;save();cache={};toast('Payment removed')}catch(e){toast(e.message)}paying=false;render()}
 async function vOwe(){loading('Reading the summary…');const g=await store.sum();let all=0;const rows=[];for(let i=5;i<45;i++){const r=g[i];if(!String(r[1]).trim())continue;let inv=0,pd=0,last='';for(let k=0;k<12;k++){inv+=num(r[5+4*k]);pd+=num(r[6+4*k]);if(r[5+4*k]!=='')last=TABS[k]}const o=r2(num(r[2])+inv-pd);all+=o;rows.push([r[1],num(r[2]),inv,pd,o,last])}rows.sort((a,b)=>b[4]-a[4]);
   $('main').innerHTML=`<div class="card"><h2>Who owes what</h2><p>From your summary, highest first. The total is <b>${gbp(all)}</b>.</p><div class="scroll"><table><tr><th>Child</th><th class="n">From March</th><th class="n">Invoiced</th><th class="n">Paid</th><th class="n">Owing now</th><th>Last invoice</th></tr>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${gbp(r[1])}</td><td class="n">${gbp(r[2])}</td><td class="n">${gbp(r[3])}</td><td class="n"><b style="color:${r[4]>0?'var(--burg)':'inherit'}">${gbp(r[4])}</b></td><td>${r[5]?tname(r[5]):'None yet'}</td></tr>`).join('')||'<tr><td colspan="6">Nothing in the summary yet.</td></tr>'}</table></div></div>`}
 
 /* ═══ Families ═══ */
-async function vFam(){$('main').innerHTML=`<div class="card"><h2>Families</h2><p>One line for each invoice. Where parents are billed separately, add one line for each parent, each with their own workbook and email.</p><div class="scroll"><table><tr><th>Name</th><th>Invoice goes to</th><th></th></tr>${S.fams.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.email)||'<span style="color:var(--burg)">No email yet</span>'}</td><td class="n"><button class="b" onclick="editFam('${f.id}')">Change</button></td></tr>`).join('')}</table></div>${mode==='onedrive'?'<div class="acts"><button class="b main" onclick="editFam()">Add a family</button></div>':'<p class="muted" style="margin-top:14px">You can add families once you are using the OneDrive trial folder.</p>'}</div>`}
+async function vFam(){$('main').innerHTML=`<div class="card"><h2>Families</h2><p>One line for each invoice. Where parents are billed separately, add one line for each parent, each with their own workbook and email.</p><div class="scroll"><table><tr><th>Name</th><th>Invoice goes to</th><th>Weekly hours</th><th></th></tr>${S.fams.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.email)||'<span style="color:var(--burg)">No email yet</span>'}</td><td>${f.plan?esc(planLine(f.plan)):'<span style="color:var(--burg)">Not set yet</span>'}</td><td class="n"><div class="acts" style="margin:0;justify-content:flex-end"><button class="b" onclick="editPlan('${f.id}')">Weekly hours</button><button class="b" onclick="extras('${f.id}')">Extra days</button><button class="b quiet" onclick="editFam('${f.id}')">Email</button></div></td></tr>`).join('')}</table></div>${mode==='onedrive'?'<div class="acts"><button class="b main" onclick="editFam()">Add a family</button></div>':'<p class="muted" style="margin-top:14px">You can add families once you are using the OneDrive trial folder.</p>'}</div>`}
 function editFam(id){const f=id?fam(id):{name:'',email:'',file:''};modal(`<h2>${id?'Change':'Add'} family</h2><label for="fn">Name, exactly as on the workbook</label><input id="fn" value="${esc(f.name)}" ${id?'disabled':''}><br><br><label for="fe">Email for invoices (two is fine, with a comma between)</label><input id="fe" value="${esc(f.email)}">${mode==='onedrive'?`<br><br><label for="ff">Workbook file name (leave empty for the usual name)</label><input id="ff" value="${esc(f.file||'')}" placeholder="Name - Invoice - 2027-2028.xlsx">`:''}<div class="acts"><button class="b main" onclick="saveFam('${id||''}')">Save</button>${id&&mode==='onedrive'?`<button class="b quiet" onclick="dropFam('${id}')">Take off the list</button>`:''}<button class="b quiet" onclick="close_()">Cancel</button></div>`)}
 function saveFam(id){const n=$('fn').value.trim(),e=$('fe').value.trim(),w=$('ff')?$('ff').value.trim():'';if(!n){toast('Type a name');return}if(e&&!e.split(/[,;\s]+/).filter(Boolean).every(mailOK)){toast('That email address does not look right');return}
   if(!id&&S.fams.some(f=>f.name.toLowerCase()===n.toLowerCase())){toast('That name is already on the list');return}
@@ -348,20 +410,43 @@ function saveFam(id){const n=$('fn').value.trim(),e=$('fe').value.trim(),w=$('ff
   const file=w?(/\.xlsx$/i.test(w)?w:w+'.xlsx'):'';if(id)Object.assign(fam(id),{email:e,file});else S.fams.push({id:'f'+Date.now(),name:n,email:e,file});save();cache={};close_();render()}
 function dropFam(id){S.fams=S.fams.filter(f=>f.id!==id);save();cache={};close_();toast('Taken off the list. The workbook has not been touched.');render()}
 
+const DN=['','Mon','Tue','Wed','Thu','Fri'],BAND={H:'under 2',I:'2 years',J:'3 and 4 years'};
+function planLine(p){const d=Object.keys(p.days).map(n=>DN[n]).join(', ');if(p.kind==='sch')return'School age: '+d;const w=weekFund(p);return d+(w?', '+w+' funded hours a week, '+(p.model==='str'?'stretched':'term time'):', not funded')+(p.ay?'. All year, '+holDays(p)+' half fee days':'. Term time')}
+function editPlan(id){const f=fam(id),p=f.plan||{kind:'u5',band:'J',model:'none',ay:true,wk:WK.none,days:{}};
+  modal(`<h2>Weekly hours</h2><p>${esc(f.name)}</p><div class="grid"><div><label for="k1">Age</label><select id="k1" onchange="planUI()"><option value="u5">Under 5</option><option value="sch" ${p.kind==='sch'?'selected':''}>School age</option></select></div>
+   <div class="u5"><label for="k2">Funding</label><select id="k2" onchange="$('w0').value=WK[this.value][0];$('w1').value=WK[this.value][1];$('w2').value=WK[this.value][2];planUI()"><option value="none">Not funded</option><option value="std" ${p.model==='std'?'selected':''}>Funded, term time</option><option value="str" ${p.model==='str'?'selected':''}>Funded, stretched</option></select></div>
+   <div class="u5"><label for="k3">Wrap around rate</label><select id="k3">${Object.entries(BAND).map(([k,v])=>`<option value="${k}" ${p.band===k?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div class="u5"><label for="k4">Contract</label><select id="k4"><option value="1">All year round</option><option value="0" ${p.ay===false?'selected':''}>Term time only, no charge in holidays</option></select></div></div>
+   <div class="u5 fu grid" style="margin-top:16px">${['Summer','Autumn','Spring'].map((t,i)=>`<div><label for="w${i}">${t} funded weeks</label><input id="w${i}" inputmode="decimal" value="${(p.wk||WK.none)[i]}"></div>`).join('')}</div>
+   <div class="scroll u5" style="margin-top:16px"><table><tr><th>Day</th><th>From</th><th>To</th><th class="fu">Funded hours</th></tr>${[1,2,3,4,5].map(n=>{const d=p.kind==='u5'&&p.days[n]||{};return`<tr><td>${DN[n]}</td><td><input type="time" id="s${n}" aria-label="${DN[n]} from" value="${d.s||''}"></td><td><input type="time" id="e${n}" aria-label="${DN[n]} to" value="${d.e||''}"></td><td class="fu"><input id="f${n}" aria-label="${DN[n]} funded hours" inputmode="decimal" value="${d.f||''}"></td></tr>`}).join('')}</table><p class="muted">Leave a day empty if the child does not come. Wrap around is the rest of the day after the funded hours. All year round children get 10 half fee holiday days a year, worked out for the days they come (2 days a week is 4).</p></div>
+   <div class="scroll sch" style="margin-top:16px"><table><tr><th>Day</th><th>Before school</th><th>After school</th></tr>${[1,2,3,4,5].map(n=>{const d=p.kind==='sch'&&p.days[n]||{};return`<tr><td>${DN[n]}</td><td><input type="checkbox" id="b${n}" aria-label="${DN[n]} before school" ${d.b?'checked':''}></td><td><input type="checkbox" id="a${n}" aria-label="${DN[n]} after school" ${d.a?'checked':''}></td></tr>`}).join('')}</table><p class="muted">1.5 hours each, in term time. Add school holiday days in Extra days.</p></div>
+   <div class="acts"><button class="b main" onclick="savePlan('${id}')">Save</button><button class="b quiet" onclick="close_()">Cancel</button></div>`,1);planUI()}
+function planUI(){const u=$('k1').value==='u5',f=$('k2').value!=='none';const show=(c,v)=>$('modal').querySelectorAll(c).forEach(e=>e.style.display=v?'':'none');show('.u5',u);show('.sch',!u);show('.fu',u&&f)}
+async function savePlan(id){const f=fam(id),k=$('k1').value,p={kind:k,days:{}};
+  if(k==='sch'){for(let n=1;n<6;n++){const b=$('b'+n).checked?1:0,a=$('a'+n).checked?1:0;if(a||b)p.days[n]={b,a}}}
+  else{p.model=$('k2').value;p.band=$('k3').value;p.ay=$('k4').value==='1';p.wk=[0,1,2].map(i=>num($('w'+i).value));for(let n=1;n<6;n++){const s=$('s'+n).value,e=$('e'+n).value,h=p.model==='none'?0:num($('f'+n).value);if(!s&&!e)continue;if(!s||!e||hm(e)<=hm(s)){toast(DN[n]+': check the times');return}if(h<0||h>len(s,e)){toast(DN[n]+': more funded hours than the day is long');return}p.days[n]={s,e,f:h}}}
+  if(!Object.keys(p.days).length){toast('Add at least one day');return}
+  try{if(mode==='practice'){const b=S.books[id];b.setup=setupOf(b.setup.name,b.setup.bf,p)}else{const u=setupOf(f.name,0,p);await patch(fileOf(f),'START HERE','C8:C9',[[u.eye],[u.hol]]);await patch(fileOf(f),'START HERE','C12:C16',[1,2,3,4,5].map(n=>[u.hrs[n]]));await patch(fileOf(f),'START HERE','C30:C32',u.wk.map(x=>[x]))}}
+  catch(e){if(e.status!==404){toast(e.message);return}}
+  f.plan=p;save();cache={};close_();toast('Weekly hours saved');render()}
+function extras(id){const f=fam(id),L=S.extra.filter(e=>e.fam===id).sort((a,b)=>a.date<b.date?-1:1);modal(`<h2>Extra days</h2><p>${esc(f.name)}. ${f.plan&&f.plan.kind==='sch'?'In school holidays these go in at the ad hoc holiday rate.':'Up to 6 hours is the half day fee, and over 6 hours is the full day fee.'}</p><div class="grid"><div><label for="xd">Date</label><input type="date" id="xd"></div><div><label for="xs">From</label><input type="time" id="xs" value="08:00"></div><div><label for="xe">To</label><input type="time" id="xe" value="17:00"></div></div>${weekFund(f.plan)?'<p style="margin-top:14px"><label style="font-weight:400"><input type="checkbox" id="xf">Use funded hours for this day, if there are any left (for example a swapped day)</label></p>':''}<div class="acts"><button class="b main" onclick="addX('${id}')">Add day</button><button class="b quiet" onclick="close_()">Done</button></div>${L.length?`<div class="scroll" style="margin-top:16px"><table>${L.map(e=>`<tr><td>${uk(e.date)}</td><td>${e.s} to ${e.e}${e.fund?', funded hours':''}</td><td class="n"><button class="b quiet" onclick="S.extra=S.extra.filter(x=>x.id!=='${e.id}');save();extras('${id}')">Remove</button></td></tr>`).join('')}</table></div><p class="muted">Removing a day here does not change hours already filled in on an invoice.</p>`:''}`)}
+function addX(id){const date=$('xd').value,s=$('xs').value,e=$('xe').value;if(!date||!s||!e||hm(e)<=hm(s)){toast('Check the date and times');return}if([0,6].includes(new Date(date+'T12:00').getDay())){toast('That is a weekend');return}if(S.extra.some(x=>x.fam===id&&x.date===date)){toast('That day is already added');return}S.extra.push({id:'x'+Date.now(),fam:id,date,s,e,fund:!!($('xf')&&$('xf').checked)});save();extras(id)}
+
 /* ═══ Setup ═══ */
-async function vSetup(){const od=mode==='onedrive';$('main').innerHTML=`<div class="card"><h2>Which trial?</h2><div class="acts"><button class="b ${od?'':'main'}" onclick="load('practice');render()">Practice, with pretend families</button><button class="b ${od?'main':''}" onclick="load('onedrive');render()">OneDrive trial folder</button></div><p class="muted" style="margin-top:14px">Practice stays in this browser and never sends an email. The OneDrive trial uses real Excel files in its own folder and sends every email to you.</p></div>`
+async function vSetup(){const od=mode==='onedrive';const shut=`<div class="card"><h2>Closed dates</h2><p>No hours are filled in on these days. Bank holidays are already on the invoices.</p><div class="grid"><div><label for="c1">First day closed</label><input type="date" id="c1"></div><div><label for="c2">Last day closed</label><input type="date" id="c2"></div></div><div class="acts"><button class="b" onclick="addShut()">Add</button></div>${S.closed.length?'<div class="scroll" style="margin-top:16px"><table>'+S.closed.map((c,i)=>`<tr><td>${uk(c.s)} to ${uk(c.e)}</td><td class="n"><button class="b quiet" onclick="S.closed.splice(${i},1);save();render()">Remove</button></td></tr>`).join('')+'</table></div>':''}</div>`;$('main').innerHTML=`<div class="card"><h2>Which trial?</h2><div class="acts"><button class="b ${od?'':'main'}" onclick="load('practice');render()">Practice, with pretend families</button><button class="b ${od?'main':''}" onclick="load('onedrive');render()">OneDrive trial folder</button></div><p class="muted" style="margin-top:14px">Practice stays in this browser and never sends an email. The OneDrive trial uses real Excel files in its own folder and sends every email to you.</p></div>`
   +(od?`<div class="card"><h2>Step 1. Connect</h2><p>${acct?'Connected as <b>'+esc(acct.username)+'</b>. Every trial email goes to this address.':'Sign in with your Grounded &amp; Curious account.'}</p><button class="b ${acct?'':'main'}" onclick="connect()">${acct?'Sign in again':'Connect'}</button></div>
   <div class="card"><h2>Step 2. Make the trial folder</h2><p>Choose the two files, then press the button. It makes a folder called <b>${FOLDER}</b> in your OneDrive with workbooks for the pretend families. Nothing already there is replaced.</p><div class="grid"><div><label for="u1">Invoice template</label><input type="file" id="u1" accept=".xlsx"></div><div><label for="u2">Income summary</label><input type="file" id="u2" accept=".xlsx"></div></div><div class="acts"><button class="b main" id="mk" ${acct?'':'disabled'} onclick="makeFolder()">Make the trial folder</button></div><p id="mks" class="muted" role="status" style="margin-top:12px"></p></div>
   <div class="card"><h2>Step 3. Compare with a real invoice (optional)</h2><p>In OneDrive, <b>copy</b> one or two of this year's workbooks into the trial folder. Then use Families, Add a family, and type the workbook's file name. Pick January 2027 in Check and send, and compare the total with the real one.</p></div>`
-  :'<div class="card"><h2>Start practice again</h2><p>Clears your practice ticks and payments and puts the pretend families back.</p><button class="b" onclick="S=practiceStart();cache={};tab=\'APR27\';save();toast(\'Practice reset\');go(\'check\')">Start again</button></div>')}
+  :'<div class="card"><h2>Start practice again</h2><p>Clears your practice ticks and payments and puts the pretend families back.</p><button class="b" onclick="S=practiceStart();S.v=3;cache={};tab=\'APR27\';save();toast(\'Practice reset\');go(\'check\')">Start again</button></div>')+shut}
+function addShut(){const a=$('c1').value,b=$('c2').value||a;if(!a||b<a){toast('Check the dates');return}S.closed.push({s:a,e:b});S.closed.sort((x,y)=>x.s<y.s?-1:1);save();render()}
 async function upload(name,file){try{await graph(inside(name)+':/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',body:file,headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}});return true}catch(e){if(e.status===409)return false;throw e}}
 async function makeFolder(){const a=$('u1').files[0],b=$('u2').files[0],say=x=>$('mks').textContent=x;if(!a||!b){say('Choose both files first.');return}
   if(!/template/i.test(a.name)||!/summary/i.test(b.name)){say('Those look the wrong way round. The template goes in the first box and the summary in the second.');return}
   $('mk').disabled=true;busy=true;try{say('Adding the template and summary…');await upload(TEMPLATE,a);await upload(SUMMARY,b);const p=pretend();
    for(let i=0;i<p.length;i++){const x=p[i],f={...x.fam};say('Making workbook '+(i+1)+' of '+p.length+'…');const w=fileOf(f);await upload(w,a);await wait(1200);
-     const s=x.setup;await patch(w,'START HERE','C6:C9',[[s.name],[s.bf],[s.eye],['']]);await patch(w,'START HERE','C12:C16',[1,2,3,4,5].map(n=>[(s.hrs||{})[n]||'']));
+     const s=x.setup;await patch(w,'START HERE','C6:C9',[[s.name],[s.bf],[s.eye],[s.hol]]);await patch(w,'START HERE','C30:C32',s.wk.map(q=>[q]));await patch(w,'START HERE','C12:C16',[1,2,3,4,5].map(n=>[(s.hrs||{})[n]||'']));
      for(const t of['APR27','MAY27']){const g=Array.from({length:31},()=>Array(12).fill(null));Object.entries(x.cells[t]).forEach(([k,v])=>{g[+k.slice(1)-9][colN(k[0])-4]=v});await patch(w,t,'D9:O39',g)}
-     if(!S.fams.some(q=>q.name===f.name)){S.fams.push(f);save()}}
+     if(!S.fams.some(q=>q.name===f.name)){S.fams.push(f);x.extra.forEach((q,j)=>S.extra.push({id:'x'+f.id+j,fam:f.id,...q}));save()}}
    busy=false;cache={};tab='APR27';toast('Trial folder ready');await go('check')}catch(e){busy=false;say('Stopped: '+e.message+' You can press the button again; it carries on safely.');$('mk').disabled=false}}
 
 /* ═══ Small bits ═══ */
